@@ -1,3 +1,6 @@
+# --- Plans / internal docs ---
+plans/
+
 # --- .NET ---
 bin/
 obj/
