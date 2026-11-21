@@ -1,0 +1,40 @@
+name: paremo-quest
+
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: paremo-quest-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-paremo_quest}
+      POSTGRES_USER: ${POSTGRES_USER:-paremo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-paremo}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-paremo} -d ${POSTGRES_DB:-paremo_quest}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: ./Quest
+      dockerfile: Quest.Api/Dockerfile
+    container_name: paremo-quest-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Quest: Host=db;Port=5432;Database=${POSTGRES_DB:-paremo_quest};Username=${POSTGRES_USER:-paremo};Password=${POSTGRES_PASSWORD:-paremo}
+      ASPNETCORE_ENVIRONMENT: Development
+      VK__AppId: ${VK_APP_ID:-}
+      VK__Secret: ${VK_SECRET:-}
+    ports:
+      - "${API_PORT:-8080}:8080"
+
+volumes:
+  db_data:
