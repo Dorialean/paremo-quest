@@ -5,18 +5,11 @@ using Quest.Domain.Dtos;
 
 namespace Quest.Domain.Services;
 
-public sealed class UserService : IUserService
+public sealed class UserService(QuestContext context) : IUserService
 {
-    private readonly QuestContext _context;
-
-    public UserService(QuestContext context)
-    {
-        _context = context;
-    }
-
     public async Task<(UserDto User, bool IsNew)> GetOrCreateAsync(long vkUserId, CancellationToken cancellationToken = default)
     {
-        var user = await _context.Users
+        var user = await context.Users
             .FirstOrDefaultAsync(u => u.VkId == vkUserId, cancellationToken);
 
         if (user is not null)
@@ -32,15 +25,15 @@ public sealed class UserService : IUserService
             PrizeIssued = false
         };
 
-        _context.Users.Add(created);
-        await _context.SaveChangesAsync(cancellationToken);
+        context.Users.Add(created);
+        await context.SaveChangesAsync(cancellationToken);
 
         return (ToDto(created), true);
     }
 
     public async Task<UserDto?> GetByIdAsync(int userId, CancellationToken cancellationToken = default)
     {
-        var user = await _context.Users
+        var user = await context.Users
             .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
 
         return user is null ? null : ToDto(user);

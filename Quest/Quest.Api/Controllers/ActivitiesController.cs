@@ -8,17 +8,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Quest.Api.Controllers;
 
 [ApiController]
-public sealed class ActivitiesController : ControllerBase
+public sealed class ActivitiesController(IAccrualService accrualService, QuestContext context) : ControllerBase
 {
-    private readonly IAccrualService _accrualService;
-    private readonly QuestContext _context;
-
-    public ActivitiesController(IAccrualService accrualService, QuestContext context)
-    {
-        _accrualService = accrualService;
-        _context = context;
-    }
-
     [HttpPost(ApiEndpoints.Activities.Scan)]
     [ProducesResponseType<ScanQrResponse>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Scan(
@@ -26,7 +17,7 @@ public sealed class ActivitiesController : ControllerBase
         CancellationToken cancellationToken)
     {
         var userId = 0; // TODO: берём из CurrentUser.
-        var result = await _accrualService.AccrueAsync(userId, request.QrToken, cancellationToken);
+        var result = await accrualService.AccrueAsync(userId, request.QrToken, cancellationToken);
 
         return Ok(new ScanQrResponse(
             result.Success,
@@ -42,7 +33,7 @@ public sealed class ActivitiesController : ControllerBase
     [ProducesResponseType<IReadOnlyList<ActivityQrResponse>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Available(CancellationToken cancellationToken)
     {
-        var rows = await _context.Activities
+        var rows = await context.Activities
             .AsNoTracking()
             .Where(a => a.Enabled)
             .SelectMany(a => a.QrCodes, (a, q) => new ActivityQrResponse(

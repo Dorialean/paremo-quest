@@ -4,18 +4,11 @@ using Quest.Dal.Contexts.Quest.Entities;
 
 namespace Quest.Domain.Services;
 
-public sealed class StockService : IStockService
+public sealed class StockService(QuestContext context) : IStockService
 {
-    private readonly QuestContext _context;
-
-    public StockService(QuestContext context)
-    {
-        _context = context;
-    }
-
     public async Task<DailyStock> GetOrCreateDailyStockAsync(int productId, DateOnly date, CancellationToken cancellationToken = default)
     {
-        var stock = await _context.DailyStocks
+        var stock = await context.DailyStocks
             .FirstOrDefaultAsync(d => d.ProductId == productId && d.Date == date, cancellationToken);
 
         if (stock is not null)
@@ -32,15 +25,15 @@ public sealed class StockService : IStockService
             Issued = 0
         };
 
-        _context.DailyStocks.Add(created);
-        await _context.SaveChangesAsync(cancellationToken);
+        context.DailyStocks.Add(created);
+        await context.SaveChangesAsync(cancellationToken);
 
         return created;
     }
 
     public async Task<bool> HasAvailabilityAsync(int productId, DateOnly date, CancellationToken cancellationToken = default)
     {
-        var stock = await _context.DailyStocks
+        var stock = await context.DailyStocks
             .FirstOrDefaultAsync(d => d.ProductId == productId && d.Date == date, cancellationToken);
 
         return stock is not null && stock.Quota - stock.Reserved - stock.Issued > 0;

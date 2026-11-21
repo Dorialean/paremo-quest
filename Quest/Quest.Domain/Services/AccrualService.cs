@@ -7,18 +7,11 @@ using Quest.Domain.Exceptions;
 namespace Quest.Domain.Services;
 
 /// <summary>Ядро начисления баллов. Одна транзакция + уникальные ограничения БД защищают от дублей и параллелизма.</summary>
-public sealed class AccrualService : IAccrualService
+public sealed class AccrualService(QuestContext context) : IAccrualService
 {
-    private readonly QuestContext _context;
-
-    public AccrualService(QuestContext context)
-    {
-        _context = context;
-    }
-
     public async Task<AccrualResult> AccrueAsync(int userId, string qrToken, CancellationToken cancellationToken = default)
     {
-        var qr = await _context.QrCodes
+        var qr = await context.QrCodes
             .Include(q => q.Activity)
             .ThenInclude(a => a.ActivityType)
             .FirstOrDefaultAsync(q => q.Token == qrToken, cancellationToken);
@@ -39,18 +32,18 @@ public sealed class AccrualService : IAccrualService
             return new AccrualResult(false, "Задание недоступно.", 0, 0, activity.Id, activity.Name);
         }
 
-        var user = await _context.Users.FirstAsync(u => u.Id == userId, cancellationToken);
+        var user = await context.Users.FirstAsync(u => u.Id == userId, cancellationToken);
 
-        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
 
         try
         {
             // 1) Одно задание = один зачёт (уникальный индекс UserId+ActivityId ловит гонку).
-            var existing = await _context.Accruals
+            var existing = await context.Accruals
                 .AsNoTracking()
                 .FirstOrDefaultAsync(a => a.UserId == userId && a.ActivityId == activity.Id, cancellationToken);
 
-            var totalForType = await _context.Accruals
+            var totalForType = await context.Accruals
                 .Where(a => a.UserId == userId && a.Activity.ActivityTypeId == activity.ActivityTypeId)
                 .SumAsync(a => (int?)a.Points, cancellationToken) ?? 0;
 
@@ -81,12 +74,12 @@ public sealed class AccrualService : IAccrualService
             // 3) Хватайка: попытка учитывается один раз, исходы взаимоисключающие. Проверяем активность типа Hvatayka.
             if (Equals(activity.ActivityType.Name, "Hvatayka"))
             {
-                var hvataykaTypes = await _context.ActivityTypes
+                var hvataykaTypes = await context.ActivityTypes
                     .Where(t => t.Name == "Hvatayka")
                     .Select(t => t.Id)
                     .ToListAsync(cancellationToken);
 
-                var attemptExists = await _context.Accruals
+                var attemptExists = await context.Accruals
                     .AnyAsync(a => a.UserId == userId && hvataykaTypes.Contains(a.Activity.ActivityTypeId), cancellationToken);
 
                 if (attemptExists)
@@ -96,7 +89,7 @@ public sealed class AccrualService : IAccrualService
             }
 
             // Уникальный ключ операции страхует от повторной обработки того же QR.
-            if (await _context.Accruals.AnyAsync(a => a.OperationKey == operationKey, cancellationToken))
+            if (await context.Accruals.AnyAsync(a => a.OperationKey == operationKey, cancellationToken))
             {
                 return new AccrualResult(false, "Баллы за эту активность уже начислены.", 0, user.Balance, activity.Id, activity.Name);
             }
@@ -111,9 +104,9 @@ public sealed class AccrualService : IAccrualService
                 OperationKey = operationKey
             };
 
-            _context.Accruals.Add(accrual);
+            context.Accruals.Add(accrual);
             user.Balance += pointsToAward;
-            await _context.SaveChangesAsync(cancellationToken);
+            await context.SaveChangesAsync(cancellationToken);
 
             await transaction.CommitAsync(cancellationToken);
 
@@ -123,7 +116,7 @@ public sealed class AccrualService : IAccrualService
         {
             // Уникальное ограничение сработало — конкурентное начисление уже прошло.
             await transaction.RollbackAsync(cancellationToken);
-            var currentBalance = (await _context.Users.AsNoTracking().FirstAsync(u => u.Id == userId, cancellationToken)).Balance;
+            var currentBalance = (await context.Users.AsNoTracking().FirstAsync(u => u.Id == userId, cancellationToken)).Balance;
             return new AccrualResult(false, "Баллы за эту активность уже начислены.", 0, currentBalance, activity.Id, activity.Name);
         }
         catch
@@ -135,7 +128,7 @@ public sealed class AccrualService : IAccrualService
 
     public async Task<IReadOnlyList<AccrualDto>> GetForUserAsync(int userId, CancellationToken cancellationToken = default)
     {
-        var rows = await _context.Accruals
+        var rows = await context.Accruals
             .AsNoTracking()
             .Where(a => a.UserId == userId)
             .OrderByDescending(a => a.CreatedAt)

@@ -3,13 +3,8 @@ using Quest.Dal.Contexts.Quest.Entities;
 
 namespace Quest.Dal.Contexts.Quest;
 
-public class QuestContext : DbContext
+public class QuestContext(DbContextOptions<QuestContext> options) : DbContext(options)
 {
-    public QuestContext(DbContextOptions<QuestContext> options)
-        : base(options)
-    {
-    }
-
     public DbSet<User> Users => Set<User>();
     public DbSet<Role> Roles => Set<Role>();
     public DbSet<UserToRole> UsersToRoles => Set<UserToRole>();

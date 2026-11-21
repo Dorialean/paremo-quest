@@ -10,14 +10,9 @@ namespace Quest.Domain.Services;
 /// <summary>Проверка подписи параметров запуска VK Mini App по схеме:
 /// 1) извлекаются все параметры query, подписанные секретом приложения;
 /// 2) vk_user_id берётся только из параметров запуска, а не из произвольного поля.</summary>
-public sealed class VkAuthService : IVkAuthService
+public sealed class VkAuthService(IOptions<VkOptions> options) : IVkAuthService
 {
-    private readonly VkOptions _options;
-
-    public VkAuthService(IOptions<VkOptions> options)
-    {
-        _options = options.Value;
-    }
+    private readonly VkOptions _options = options.Value;
 
     public Task<long> VerifyAndGetVkUserIdAsync(
         int appId,

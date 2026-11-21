@@ -9,20 +9,11 @@ using Quest.Domain.Exceptions;
 namespace Quest.Domain.Services;
 
 /// <summary>Работа с QR-кодами как непрозрачными токенами/ссылками. Медиа-контент (рендер QR) — не здесь.</summary>
-public sealed class QrService : IQrService
+public sealed class QrService(QuestContext context, ILogger<QrService> logger) : IQrService
 {
-    private readonly QuestContext _context;
-    private readonly ILogger<QrService> _logger;
-
-    public QrService(QuestContext context, ILogger<QrService> logger)
-    {
-        _context = context;
-        _logger = logger;
-    }
-
     public async Task<string> CreateActivityQrAsync(int activityId, CancellationToken cancellationToken = default)
     {
-        var activity = await _context.Activities
+        var activity = await context.Activities
             .FirstOrDefaultAsync(a => a.Id == activityId, cancellationToken)
             ?? throw new NotFoundException(nameof(Activity), activityId);
 
@@ -34,15 +25,15 @@ public sealed class QrService : IQrService
             Enabled = true
         };
 
-        _context.QrCodes.Add(qr);
-        await _context.SaveChangesAsync(cancellationToken);
+        context.QrCodes.Add(qr);
+        await context.SaveChangesAsync(cancellationToken);
 
         return token;
     }
 
     public async Task<ActivityDto> ResolveActivityAsync(string token, CancellationToken cancellationToken = default)
     {
-        var qr = await _context.QrCodes
+        var qr = await context.QrCodes
             .Include(q => q.Activity)
             .FirstOrDefaultAsync(q => q.Token == token, cancellationToken);
 

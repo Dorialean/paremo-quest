@@ -4,21 +4,12 @@ using Quest.Domain.Services;
 namespace Quest.Api.Infrastructure;
 
 /// <summary>Периодически истекает просроченные брони и возвращает единицы в остаток дня.</summary>
-public sealed class ReservationExpirationHostedService : BackgroundService
+public sealed class ReservationExpirationHostedService(
+    IServiceScopeFactory scopeFactory,
+    ILogger<ReservationExpirationHostedService> logger,
+    IOptions<ReservationExpirationOptions> options) : BackgroundService
 {
-    private readonly IServiceScopeFactory _scopeFactory;
-    private readonly ILogger<ReservationExpirationHostedService> _logger;
-    private readonly TimeSpan _interval;
-
-    public ReservationExpirationHostedService(
-        IServiceScopeFactory scopeFactory,
-        ILogger<ReservationExpirationHostedService> logger,
-        IOptions<ReservationExpirationOptions> options)
-    {
-        _scopeFactory = scopeFactory;
-        _logger = logger;
-        _interval = options.Value.CheckInterval;
-    }
+    private readonly TimeSpan _interval = options.Value.CheckInterval;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -27,12 +18,12 @@ public sealed class ReservationExpirationHostedService : BackgroundService
         {
             try
             {
-                using var scope = _scopeFactory.CreateScope();
+                using var scope = scopeFactory.CreateScope();
                 var reservationService = scope.ServiceProvider.GetRequiredService<IReservationService>();
                 var expired = await reservationService.ExpireStaleReservationsAsync(stoppingToken);
                 if (expired > 0)
                 {
-                    _logger.LogInformation("Expired {Count} stale reservations.", expired);
+                    logger.LogInformation("Expired {Count} stale reservations.", expired);
                 }
             }
             catch (OperationCanceledException)
@@ -41,7 +32,7 @@ public sealed class ReservationExpirationHostedService : BackgroundService
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to expire stale reservations.");
+                logger.LogError(ex, "Failed to expire stale reservations.");
             }
         }
     }

@@ -3,15 +3,8 @@ using Quest.Dal.Contexts.Quest.Entities;
 
 namespace Quest.Domain.Services;
 
-public sealed class AuditService : IAuditService
+public sealed class AuditService(QuestContext context) : IAuditService
 {
-    private readonly QuestContext _context;
-
-    public AuditService(QuestContext context)
-    {
-        _context = context;
-    }
-
     public async Task LogAsync(
         int actorUserId,
         string action,
@@ -22,7 +15,7 @@ public sealed class AuditService : IAuditService
         string? reason = null,
         CancellationToken cancellationToken = default)
     {
-        _context.AuditLogs.Add(new AuditLog
+        context.AuditLogs.Add(new AuditLog
         {
             ActorUserId = actorUserId,
             Action = action,
@@ -34,6 +27,6 @@ public sealed class AuditService : IAuditService
             CreatedAt = DateTime.UtcNow
         });
 
-        await _context.SaveChangesAsync(cancellationToken);
+        await context.SaveChangesAsync(cancellationToken);
     }
 }

@@ -4,20 +4,11 @@ using Quest.Dal.Contexts.Quest;
 
 namespace Quest.Domain.Services;
 
-public sealed class ReportService : IReportService
+public sealed class ReportService(QuestContext context, IClock clock) : IReportService
 {
-    private readonly QuestContext _context;
-    private readonly IClock _clock;
-
-    public ReportService(QuestContext context, IClock clock)
-    {
-        _context = context;
-        _clock = clock;
-    }
-
     public async Task<IReadOnlyList<DailyAccrualRow>> GetDailyAccrualsAsync(CancellationToken cancellationToken = default)
     {
-        var rows = await _context.Accruals
+        var rows = await context.Accruals
             .AsNoTracking()
             .GroupBy(a => DateOnly.FromDateTime(a.CreatedAt))
             .OrderBy(g => g.Key)
@@ -29,7 +20,7 @@ public sealed class ReportService : IReportService
 
     public async Task<IReadOnlyList<ScanStatsRow>> GetScanStatsAsync(CancellationToken cancellationToken = default)
     {
-        var rows = await _context.Accruals
+        var rows = await context.Accruals
             .AsNoTracking()
             .Include(a => a.Activity)
             .ThenInclude(a => a.Zone)
@@ -47,7 +38,7 @@ public sealed class ReportService : IReportService
 
     public async Task<IReadOnlyList<StockRow>> GetStockReportAsync(CancellationToken cancellationToken = default)
     {
-        var rows = await _context.DailyStocks
+        var rows = await context.DailyStocks
             .AsNoTracking()
             .Include(d => d.Product)
             .OrderBy(d => d.Date)

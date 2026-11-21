@@ -8,29 +8,20 @@ using Quest.Domain.Exceptions;
 
 namespace Quest.Domain.Services;
 
-public sealed class ReservationService : IReservationService
+public sealed class ReservationService(QuestContext context, IClock clock) : IReservationService
 {
     private static readonly TimeSpan ReservationTtl = TimeSpan.FromMinutes(15);
-
-    private readonly QuestContext _context;
-    private readonly IClock _clock;
-
-    public ReservationService(QuestContext context, IClock clock)
-    {
-        _context = context;
-        _clock = clock;
-    }
 
     public async Task<ReservationDto?> CreateReservationAsync(int userId, int productId, CancellationToken cancellationToken = default)
     {
         // Один приз за всю выставку.
-        if (await _context.Users.AnyAsync(u => u.Id == userId && u.PrizeIssued, cancellationToken))
+        if (await context.Users.AnyAsync(u => u.Id == userId && u.PrizeIssued, cancellationToken))
         {
             throw new BusinessRuleException("Вы уже получили подарок.");
         }
 
-        var user = await _context.Users.FirstAsync(u => u.Id == userId, cancellationToken);
-        var product = await _context.Products
+        var user = await context.Users.FirstAsync(u => u.Id == userId, cancellationToken);
+        var product = await context.Products
             .Include(p => p.ProductType)
             .FirstOrDefaultAsync(p => p.Id == productId, cancellationToken)
             ?? throw new NotFoundException(nameof(Product), productId);
@@ -40,14 +31,14 @@ public sealed class ReservationService : IReservationService
             throw new BusinessRuleException("Недостаточно баллов для этого подарка.");
         }
 
-        var today = _clock.MoscowToday;
-        var now = _clock.UtcNow;
+        var today = clock.MoscowToday;
+        var now = clock.UtcNow;
 
-        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
 
         try
         {
-            var stock = await _context.DailyStocks
+            var stock = await context.DailyStocks
                 .FirstOrDefaultAsync(d => d.ProductId == productId && d.Date == today, cancellationToken)
                 ?? new DailyStock
                 {
@@ -76,7 +67,7 @@ public sealed class ReservationService : IReservationService
 
             if (stock.Id == 0)
             {
-                _context.DailyStocks.Add(stock);
+                context.DailyStocks.Add(stock);
             }
 
             var reservation = new Reservation
@@ -89,12 +80,12 @@ public sealed class ReservationService : IReservationService
                 Status = ReservationStatus.Active
             };
 
-            _context.Reservations.Add(reservation);
-            await _context.SaveChangesAsync(cancellationToken);
+            context.Reservations.Add(reservation);
+            await context.SaveChangesAsync(cancellationToken);
 
             // Чтобы перепривязать внешний ключ после SaveChanges.
             reservation.DailyStockId = stock.Id;
-            await _context.SaveChangesAsync(cancellationToken);
+            await context.SaveChangesAsync(cancellationToken);
 
             await transaction.CommitAsync(cancellationToken);
 
@@ -118,15 +109,15 @@ public sealed class ReservationService : IReservationService
 
     public async Task<int> ExpireStaleReservationsAsync(CancellationToken cancellationToken = default)
     {
-        var now = _clock.UtcNow;
-        var stale = await _context.Reservations
+        var now = clock.UtcNow;
+        var stale = await context.Reservations
             .Where(r => r.Status == ReservationStatus.Active && r.ExpiresAt < now)
             .ToListAsync(cancellationToken);
 
         var count = 0;
         foreach (var reservation in stale)
         {
-            var stock = await _context.DailyStocks.FindAsync([reservation.DailyStockId], cancellationToken);
+            var stock = await context.DailyStocks.FindAsync([reservation.DailyStockId], cancellationToken);
             if (stock is not null && stock.Reserved > 0)
             {
                 stock.Reserved -= 1;
@@ -138,7 +129,7 @@ public sealed class ReservationService : IReservationService
 
         if (count > 0)
         {
-            await _context.SaveChangesAsync(cancellationToken);
+            await context.SaveChangesAsync(cancellationToken);
         }
 
         return count;
@@ -146,7 +137,7 @@ public sealed class ReservationService : IReservationService
 
     public async Task<ReservationDto?> GetActiveByBookingCodeAsync(string bookingCode, CancellationToken cancellationToken = default)
     {
-        var reservation = await _context.Reservations
+        var reservation = await context.Reservations
             .AsNoTracking()
             .Include(r => r.DailyStock)
             .ThenInclude(d => d.Product)

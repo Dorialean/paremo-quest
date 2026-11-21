@@ -1,28 +1,16 @@
 namespace Quest.Domain.Exceptions;
 
 /// <summary>Базовое исключение предметной области.</summary>
-public class DomainException : Exception
+public class DomainException(string message) : Exception(message)
 {
-    public DomainException(string message)
-        : base(message)
-    {
-    }
 }
 
 /// <summary>Бизнес-правило нарушено (например, попытка повторного начисления).</summary>
-public sealed class BusinessRuleException : DomainException
+public sealed class BusinessRuleException(string message) : DomainException(message)
 {
-    public BusinessRuleException(string message)
-        : base(message)
-    {
-    }
 }
 
 /// <summary>Сущность не найдена.</summary>
-public sealed class NotFoundException : DomainException
+public sealed class NotFoundException(string entity, object key) : DomainException($"'{entity}' with key '{key}' not found.")
 {
-    public NotFoundException(string entity, object key)
-        : base($"'{entity}' with key '{key}' not found.")
-    {
-    }
 }

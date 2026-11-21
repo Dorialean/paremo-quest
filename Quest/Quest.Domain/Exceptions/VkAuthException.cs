@@ -1,10 +1,6 @@
 namespace Quest.Domain.Exceptions;
 
 /// <summary>Проверка подписи параметров запуска ВК не прошла.</summary>
-public sealed class VkAuthException : DomainException
+public sealed class VkAuthException(string message) : DomainException(message)
 {
-    public VkAuthException(string message)
-        : base(message)
-    {
-    }
 }

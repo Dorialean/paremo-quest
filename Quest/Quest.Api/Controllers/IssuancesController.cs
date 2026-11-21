@@ -6,15 +6,8 @@ using Quest.Domain.Services;
 namespace Quest.Api.Controllers;
 
 [ApiController]
-public sealed class IssuancesController : ControllerBase
+public sealed class IssuancesController(IIssuanceService issuanceService) : ControllerBase
 {
-    private readonly IIssuanceService _issuanceService;
-
-    public IssuancesController(IIssuanceService issuanceService)
-    {
-        _issuanceService = issuanceService;
-    }
-
     [HttpPost(ApiEndpoints.Issuances.Scan)]
     [ProducesResponseType<IssueScanResponse>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Scan(
@@ -22,7 +15,7 @@ public sealed class IssuancesController : ControllerBase
         CancellationToken cancellationToken)
     {
         var staffUserId = 0; // TODO: из CurrentUser (роль «Сотрудник выдачи»).
-        var outcome = await _issuanceService.ScanAsync(staffUserId, request.BookingCode, cancellationToken);
+        var outcome = await issuanceService.ScanAsync(staffUserId, request.BookingCode, cancellationToken);
 
         return Ok(new IssueScanResponse(
             outcome.Valid,
@@ -40,7 +33,7 @@ public sealed class IssuancesController : ControllerBase
         CancellationToken cancellationToken)
     {
         var staffUserId = 0; // TODO: из CurrentUser.
-        var outcome = await _issuanceService.ConfirmAsync(staffUserId, request.BookingCode, cancellationToken);
+        var outcome = await issuanceService.ConfirmAsync(staffUserId, request.BookingCode, cancellationToken);
 
         return Ok(new IssueConfirmResponse(outcome.Success, outcome.Message, outcome.ProductId, outcome.ProductName));
     }
@@ -51,7 +44,7 @@ public sealed class IssuancesController : ControllerBase
         CancellationToken cancellationToken)
     {
         var staffUserId = 0; // TODO: из CurrentUser.
-        await _issuanceService.ConfirmCancelAsync(staffUserId, request.BookingCode, request.Reason, cancellationToken);
+        await issuanceService.ConfirmCancelAsync(staffUserId, request.BookingCode, request.Reason, cancellationToken);
         return Ok();
     }
 }

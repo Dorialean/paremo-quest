@@ -7,17 +7,8 @@ using Quest.Domain.Services;
 namespace Quest.Api.Controllers;
 
 [ApiController]
-public sealed class ReservationsController : ControllerBase
+public sealed class ReservationsController(IReservationService reservationService, IUserService userService) : ControllerBase
 {
-    private readonly IReservationService _reservationService;
-    private readonly IUserService _userService;
-
-    public ReservationsController(IReservationService reservationService, IUserService userService)
-    {
-        _reservationService = reservationService;
-        _userService = userService;
-    }
-
     [HttpPost(ApiEndpoints.Reservations.Create)]
     [ProducesResponseType<ReservationResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -26,7 +17,7 @@ public sealed class ReservationsController : ControllerBase
         CancellationToken cancellationToken)
     {
         var userId = await CurrentUserIdAsync(cancellationToken);
-        var reservation = await _reservationService.CreateReservationAsync(userId, request.ProductId, cancellationToken);
+        var reservation = await reservationService.CreateReservationAsync(userId, request.ProductId, cancellationToken);
 
         if (reservation is null || string.IsNullOrEmpty(reservation.BookingCode))
         {
@@ -47,7 +38,7 @@ public sealed class ReservationsController : ControllerBase
     private async Task<int> CurrentUserIdAsync(CancellationToken cancellationToken)
     {
         // TODO: заменить на получение из CurrentUser после настройки авторизации.
-        var (user, _) = await _userService.GetOrCreateAsync(0, cancellationToken);
+        var (user, _) = await userService.GetOrCreateAsync(0, cancellationToken);
         return user.Id;
     }
 }

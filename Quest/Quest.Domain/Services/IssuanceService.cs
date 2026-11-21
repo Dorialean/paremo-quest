@@ -6,20 +6,11 @@ using Quest.Domain.Exceptions;
 
 namespace Quest.Domain.Services;
 
-public sealed class IssuanceService : IIssuanceService
+public sealed class IssuanceService(QuestContext context, IClock clock) : IIssuanceService
 {
-    private readonly QuestContext _context;
-    private readonly IClock _clock;
-
-    public IssuanceService(QuestContext context, IClock clock)
-    {
-        _context = context;
-        _clock = clock;
-    }
-
     public async Task<IssueScanOutcome> ScanAsync(int staffUserId, string bookingCode, CancellationToken cancellationToken = default)
     {
-        var reservation = await _context.Reservations
+        var reservation = await context.Reservations
             .Include(r => r.DailyStock)
             .ThenInclude(d => d.Product)
             .FirstOrDefaultAsync(r => r.BookingCode == bookingCode, cancellationToken);
@@ -42,7 +33,7 @@ public sealed class IssuanceService : IIssuanceService
             return new IssueScanOutcome(false, msg, null, null, null, null);
         }
 
-        if (reservation.ExpiresAt < _clock.UtcNow)
+        if (reservation.ExpiresAt < clock.UtcNow)
         {
             return new IssueScanOutcome(false, "Бронь истекла. Оформ «выдано» невозможно.", null, null, null, null);
         }
@@ -53,7 +44,7 @@ public sealed class IssuanceService : IIssuanceService
 
     public async Task<IssueConfirmOutcome> ConfirmAsync(int staffUserId, string bookingCode, CancellationToken cancellationToken = default)
     {
-        var reservation = await _context.Reservations
+        var reservation = await context.Reservations
             .Include(r => r.DailyStock)
             .ThenInclude(d => d.Product)
             .Include(r => r.User)
@@ -69,12 +60,12 @@ public sealed class IssuanceService : IIssuanceService
             return new IssueConfirmOutcome(false, "Бронь уже обработана.", null, null);
         }
 
-        if (reservation.ExpiresAt < _clock.UtcNow)
+        if (reservation.ExpiresAt < clock.UtcNow)
         {
             return new IssueConfirmOutcome(false, "Бронь истекла.", null, null);
         }
 
-        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
 
         try
         {
@@ -86,10 +77,10 @@ public sealed class IssuanceService : IIssuanceService
                 UserId = reservation.UserId,
                 ProductId = reservation.DailyStock.ProductId,
                 ConfirmedBy = staffUserId,
-                IssuedAt = _clock.UtcNow
+                IssuedAt = clock.UtcNow
             };
 
-            _context.Issuances.Add(issuance);
+            context.Issuances.Add(issuance);
 
             var stock = reservation.DailyStock;
             // Зарезервированный экземпляр переходит в «выдано».
@@ -99,7 +90,7 @@ public sealed class IssuanceService : IIssuanceService
             // Помечаем пользователя как получившего приз — повторный обмен блокируется.
             reservation.User.PrizeIssued = true;
 
-            await _context.SaveChangesAsync(cancellationToken);
+            await context.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
             return new IssueConfirmOutcome(true, "Выдано.", reservation.DailyStock.ProductId, reservation.DailyStock.Product.Name);
@@ -113,7 +104,7 @@ public sealed class IssuanceService : IIssuanceService
 
     public async Task ConfirmCancelAsync(int staffUserId, string bookingCode, string reason, CancellationToken cancellationToken = default)
     {
-        var reservation = await _context.Reservations
+        var reservation = await context.Reservations
             .Include(r => r.DailyStock)
             .FirstOrDefaultAsync(r => r.BookingCode == bookingCode, cancellationToken)
             ?? throw new NotFoundException(nameof(Reservation), bookingCode);
@@ -123,7 +114,7 @@ public sealed class IssuanceService : IIssuanceService
             throw new BusinessRuleException("Бронь уже обработана.");
         }
 
-        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
 
         try
         {
@@ -142,8 +133,8 @@ public sealed class IssuanceService : IIssuanceService
                 Reason = reason
             };
 
-            _context.AuditLogs.Add(log);
-            await _context.SaveChangesAsync(cancellationToken);
+            context.AuditLogs.Add(log);
+            await context.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
         catch
