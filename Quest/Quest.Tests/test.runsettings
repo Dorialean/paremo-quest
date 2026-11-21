@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <!--
+    Строка подключения PostgreSQL для интеграционных/конкурентных тестов.
+
+    Использование:
+      dotnet test Quest/Quest.slnx (передав test.runsettings через параметр settings)
+
+    Либо задайте переменную окружения TESTS_CONNECTION:
+      set TESTS_CONNECTION=Host=localhost;Database=paremo_quest_tests;Username=postgres;Password=postgres
+      dotnet test Quest/Quest.slnx
+
+    Если Postgres недоступен, интеграционные тесты аккуратно «пропускаются» (SkippableFact),
+    модульные (auth) продолжают выполняться.
+  -->
+  <RunConfiguration>
+    <EnvironmentVariables>
+      <TESTS_CONNECTION>
+        Host=localhost;Database=paremo_quest_tests;Username=postgres;Password=postgres</TESTS_CONNECTION>
+    </EnvironmentVariables>
+  </RunConfiguration>
+</RunSettings>

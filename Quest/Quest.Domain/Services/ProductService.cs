@@ -1,27 +1,31 @@
 using Microsoft.EntityFrameworkCore;
 using Quest.Common.Abstractions;
+using Quest.Contracts.Responses;
 using Quest.Dal.Contexts.Quest;
+using Quest.Dal.Contexts.Quest.Entities;
 using Quest.Domain.Dtos;
 
 namespace Quest.Domain.Services;
 
 public sealed class ProductService(QuestContext context, IClock clock) : IProductService
 {
-    public async Task<IReadOnlyList<ProductDto>> GetAvailableForUserAsync(int userId, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<ProductDto>> GetCatalogAsync(int userId, CancellationToken cancellationToken = default)
     {
-        var user = await context.Users.FirstAsync(u => u.Id == userId, cancellationToken);
-        var today = clock.MoscowToday;
+        var user = await context.Users
+            .AsNoTracking()
+            .FirstAsync(u => u.Id == userId, cancellationToken);
 
-        // Пользователь уже получил приз — магазин закрыт.
-        if (user.PrizeIssued)
-        {
-            return [];
-        }
+        var today = clock.MoscowToday;
 
         var stocks = await context.DailyStocks
             .AsNoTracking()
             .Where(d => d.Date == today)
-            .ToListAsync(cancellationToken);
+            .ToDictionaryAsync(d => d.ProductId, cancellationToken);
+
+        // Активная бронь пользователя — он уже «держить» один подарок.
+        var activeReservation = await context.Reservations
+            .AsNoTracking()
+            .AnyAsync(r => r.UserId == userId && r.Status == ReservationStatus.Active, cancellationToken);
 
         var products = await context.Products
             .AsNoTracking()
@@ -31,24 +35,40 @@ public sealed class ProductService(QuestContext context, IClock clock) : IProduc
         var result = new List<ProductDto>(products.Count);
         foreach (var product in products)
         {
-            var stock = stocks.FirstOrDefault(s => s.ProductId == product.Id);
-            var available = stock is not null
-                            && product.ProductType.RequiredLevel <= user.Balance
-                            && stock.Quota - stock.Reserved - stock.Issued > 0;
+            if (user.PrizeIssued)
+            {
+                result.Add(ToDto(product, ProductAvailability.PrizeAlreadyIssued));
+                continue;
+            }
 
-            result.Add(new ProductDto(
-                product.Id,
-                product.Name,
-                product.PhotoUrl,
-                product.Sku,
-                product.ProductTypeId,
-                product.ProductType.Name,
-                product.ProductType.RequiredLevel));
+            if (activeReservation)
+            {
+                result.Add(ToDto(product, ProductAvailability.ActiveReservationExists));
+                continue;
+            }
+
+            if (!stocks.TryGetValue(product.Id, out var stock) || stock.Quota - stock.Reserved - stock.Issued <= 0)
+            {
+                result.Add(ToDto(product, ProductAvailability.OutOfStock));
+                continue;
+            }
+
+            result.Add(product.ProductType.RequiredLevel > user.Balance
+                ? ToDto(product, ProductAvailability.InsufficientPoints)
+                : ToDto(product, ProductAvailability.Available));
         }
 
-        // Возвращаем товары, доступные по уровню, с признаком наличия остатка.
-        return result
-            .Where(p => p.RequiredLevel <= user.Balance)
-            .ToList();
+        return result;
     }
+
+    private static ProductDto ToDto(Product product, ProductAvailability availability) =>
+        new(
+            product.Id,
+            product.Name,
+            product.PhotoUrl,
+            product.Sku,
+            product.ProductTypeId,
+            product.ProductType.Name,
+            product.ProductType.RequiredLevel,
+            availability);
 }

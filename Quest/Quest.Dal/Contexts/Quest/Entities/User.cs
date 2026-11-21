@@ -19,4 +19,12 @@ public class User
     public List<Reservation> Reservations { get; set; } = [];
 
     public List<Issuance> Issuances { get; set; } = [];
+
+    public StaffProfile? StaffProfile { get; set; }
+
+    /// <summary>Корректировки баланса игрока.</summary>
+    public List<BalanceAdjustment> BalanceAdjustments { get; set; } = [];
+
+    /// <summary>Корректировки, выполненные этим пользователем (как администратором).</summary>
+    public List<BalanceAdjustment> BalanceAdjustmentsMade { get; set; } = [];
 }

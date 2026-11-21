@@ -7,4 +7,7 @@ public interface IClock
 
     /// <summary>Текущий день по Москве (UTC+3).</summary>
     DateOnly MoscowToday { get; }
+
+    /// <summary>Преобразует момент времени из UTC в дату по Москве (UTC+3).</summary>
+    DateOnly ToMoscowDate(DateTime utc);
 }

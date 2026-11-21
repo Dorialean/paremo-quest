@@ -1,8 +1,10 @@
 namespace Quest.Domain.Exceptions;
 
 /// <summary>Базовое исключение предметной области.</summary>
-public class DomainException(string message) : Exception(message)
+public class DomainException(string message, string code = "") : Exception(message)
 {
+    /// <summary>Машинный код ошибки (пустая строка, если не задан).</summary>
+    public string Code { get; } = code;
 }
 
 /// <summary>Бизнес-правило нарушено (например, попытка повторного начисления).</summary>

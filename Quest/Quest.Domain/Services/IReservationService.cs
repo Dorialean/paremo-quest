@@ -11,7 +11,16 @@ public interface IReservationService
         int productId,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Отменяет просроченные брони и возвращает единицы в остаток дня.</summary>
+    /// <summary>Возвращает текущую активную бронь пользователя, предварительно «лениво» истекая просроченные.</summary>
+    Task<ReservationDto?> GetCurrentForUserAsync(int userId, CancellationToken cancellationToken = default);
+
+    /// <summary>Отмена активной брони пользователем (с записью в аудит).</summary>
+    Task CancelByUserAsync(int userId, CancellationToken cancellationToken = default);
+
+    /// <summary>Истекает конкретную бронь, если она активна и прошла ExpiresAt (идемпотентно).</summary>
+    Task ExpireIfNeededAsync(int reservationId, CancellationToken cancellationToken = default);
+
+    /// <summary>Массовое истечение просроченных броней (для hosted-службы) в пакетном режиме.</summary>
     Task<int> ExpireStaleReservationsAsync(CancellationToken cancellationToken = default);
 
     Task<ReservationDto?> GetActiveByBookingCodeAsync(string bookingCode, CancellationToken cancellationToken = default);

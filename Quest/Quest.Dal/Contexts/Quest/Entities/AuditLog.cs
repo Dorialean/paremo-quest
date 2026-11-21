@@ -19,4 +19,7 @@ public class AuditLog
     public string? Reason { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    /// <summary>Дата события по Москве (только дата).</summary>
+    public DateOnly MoscowDate { get; set; }
 }

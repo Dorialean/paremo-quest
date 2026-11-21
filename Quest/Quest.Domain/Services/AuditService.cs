@@ -1,19 +1,13 @@
+using System.Text.Json;
+using Quest.Common.Abstractions;
 using Quest.Dal.Contexts.Quest;
 using Quest.Dal.Contexts.Quest.Entities;
 
 namespace Quest.Domain.Services;
 
-public sealed class AuditService(QuestContext context) : IAuditService
+public sealed class AuditService(QuestContext context, IClock clock) : IAuditService
 {
-    public async Task LogAsync(
-        int actorUserId,
-        string action,
-        string entityType,
-        int entityId,
-        string? oldValue = null,
-        string? newValue = null,
-        string? reason = null,
-        CancellationToken cancellationToken = default)
+    public void Add(int actorUserId, string action, string entityType, int entityId, object? oldValue, object? newValue, string? reason)
     {
         context.AuditLogs.Add(new AuditLog
         {
@@ -21,12 +15,21 @@ public sealed class AuditService(QuestContext context) : IAuditService
             Action = action,
             EntityType = entityType,
             EntityId = entityId,
-            OldValue = oldValue,
-            NewValue = newValue,
+            OldValue = Serialize(oldValue),
+            NewValue = Serialize(newValue),
             Reason = reason,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = clock.UtcNow,
+            MoscowDate = clock.MoscowToday
         });
+    }
 
-        await context.SaveChangesAsync(cancellationToken);
+    private static string? Serialize(object? value)
+    {
+        if (value is null)
+        {
+            return null;
+        }
+
+        return value is string s ? s : JsonSerializer.Serialize(value);
     }
 }

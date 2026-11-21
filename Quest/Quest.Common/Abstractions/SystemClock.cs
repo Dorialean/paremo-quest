@@ -7,12 +7,11 @@ public sealed class SystemClock : IClock
 
     public DateTime UtcNow => DateTime.UtcNow;
 
-    public DateOnly MoscowToday
+    public DateOnly MoscowToday => ToMoscowDate(UtcNow);
+
+    public DateOnly ToMoscowDate(DateTime utc)
     {
-        get
-        {
-            var moscow = TimeZoneInfo.ConvertTimeFromUtc(UtcNow, MoscowTz);
-            return DateOnly.FromDateTime(moscow);
-        }
+        var moscow = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), MoscowTz);
+        return DateOnly.FromDateTime(moscow);
     }
 }

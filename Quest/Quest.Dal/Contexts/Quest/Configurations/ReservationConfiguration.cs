@@ -11,6 +11,8 @@ public class ReservationConfiguration : IEntityTypeConfiguration<Reservation>
         builder.HasKey(r => r.Id);
         builder.Property(r => r.Id).ValueGeneratedOnAdd();
         builder.Property(r => r.BookingCode).IsRequired().HasMaxLength(100);
+        builder.Property(r => r.MoscowDate).HasColumnType("date");
+        builder.Property(r => r.CancellationReason).HasMaxLength(500);
         builder.HasIndex(r => r.BookingCode).IsUnique();
 
         builder.HasOne(r => r.User)

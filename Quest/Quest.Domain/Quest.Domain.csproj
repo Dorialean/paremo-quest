@@ -7,6 +7,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Identity.Core" Version="10.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Quest.Common\Quest.Common.csproj" />
     <ProjectReference Include="..\Quest.Contracts\Quest.Contracts.csproj" />
     <ProjectReference Include="..\Quest.Dal\Quest.Dal.csproj" />

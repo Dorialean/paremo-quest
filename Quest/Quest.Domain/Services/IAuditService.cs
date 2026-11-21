@@ -2,13 +2,6 @@ namespace Quest.Domain.Services;
 
 public interface IAuditService
 {
-    Task LogAsync(
-        int actorUserId,
-        string action,
-        string entityType,
-        int entityId,
-        string? oldValue = null,
-        string? newValue = null,
-        string? reason = null,
-        CancellationToken cancellationToken = default);
+    /// <summary>Регистрирует событие аудита в DbContext (без сохранения — вызывающий сохраняет в своей транзакции).</summary>
+    void Add(int actorUserId, string action, string entityType, int entityId, object? oldValue, object? newValue, string? reason);
 }

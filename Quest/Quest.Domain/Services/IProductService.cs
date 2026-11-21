@@ -4,6 +4,7 @@ namespace Quest.Domain.Services;
 
 public interface IProductService
 {
-    /// <summary>Каталог подарков с доступностью для конкретного пользователя (баллы + остаток на сегодня + не получал приз).</summary>
-    Task<IReadOnlyList<ProductDto>> GetAvailableForUserAsync(int userId, CancellationToken cancellationToken = default);
+    /// <summary>Каталог ВСЕХ включённых подарков с вычисленной доступностью для конкретного пользователя.
+    /// Доступность считается в одном запросе (баллы + остаток на сегодня + уже получил приз).</summary>
+    Task<IReadOnlyList<ProductDto>> GetCatalogAsync(int userId, CancellationToken cancellationToken = default);
 }

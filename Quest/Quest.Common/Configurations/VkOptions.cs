@@ -11,4 +11,8 @@ public sealed class VkOptions
 
     /// <summary>В development-режиме строгая проверка подписи пропускается.</summary>
     public bool IsDevelopment { get; set; } = true;
+
+    /// <summary>Если true, подпись параметров запуска не проверяется.
+    /// Это ДОПУСТИМО ТОЛЬКО в Development-окружении; в Production флаг должен быть false.</summary>
+    public bool AllowUnsignedLaunchParams { get; set; }
 }

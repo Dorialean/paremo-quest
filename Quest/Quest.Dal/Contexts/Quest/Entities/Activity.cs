@@ -18,6 +18,9 @@ public class Activity
 
     public bool Enabled { get; set; } = true;
 
+    /// <summary>Ключ взаимоисключающей группы активностей (засчитывается только одна из группы).</summary>
+    public string? ExclusiveGroupKey { get; set; }
+
     public List<QrCode> QrCodes { get; set; } = [];
 
     public List<Accrual> Accruals { get; set; } = [];

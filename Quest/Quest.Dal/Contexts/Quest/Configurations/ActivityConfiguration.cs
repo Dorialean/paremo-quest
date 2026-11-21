@@ -11,6 +11,8 @@ public class ActivityConfiguration : IEntityTypeConfiguration<Activity>
         builder.HasKey(a => a.Id);
         builder.Property(a => a.Id).ValueGeneratedOnAdd();
         builder.Property(a => a.Name).IsRequired().HasMaxLength(150);
+        builder.Property(a => a.ExclusiveGroupKey).HasMaxLength(100);
+        builder.HasIndex(a => a.ExclusiveGroupKey);
 
         builder.HasOne(a => a.Zone)
             .WithMany(z => z.Activities)

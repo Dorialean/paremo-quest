@@ -9,4 +9,6 @@ public class Zone
     public int Order { get; set; }
 
     public List<Activity> Activities { get; set; } = [];
+
+    public List<StaffProfile> StaffProfiles { get; set; } = [];
 }

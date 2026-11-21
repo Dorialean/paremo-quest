@@ -46,4 +46,9 @@ public static class ApiEndpoints
         public const string RegisterQr = $"{ApiBase}/admin/activities/{{activityId}}/qr";
         public const string SetDailyStock = $"{ApiBase}/admin/products/{{productId}}/stock";
     }
+
+    public static class VkBot
+    {
+        public const string Callback = $"{ApiBase}/vk-bot/callback";
+    }
 }

@@ -1,38 +1,62 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Web;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Quest.Common.Configurations;
 using Quest.Domain.Exceptions;
 
 namespace Quest.Domain.Services;
 
-/// <summary>Проверка подписи параметров запуска VK Mini App по схеме:
-/// 1) извлекаются все параметры query, подписанные секретом приложения;
-/// 2) vk_user_id берётся только из параметров запуска, а не из произвольного поля.</summary>
-public sealed class VkAuthService(IOptions<VkOptions> options) : IVkAuthService
+/// <summary>Проверка подписи параметров запуска VK Mini App по официальной схеме VK:
+/// 1) извлекаются параметры, подписанные секретом приложения;
+/// 2) sign вычисляется как base64url(hmac_sha256(secret, query_string)),
+///    где query_string — отсортированные по алфавиту ключи и значения без url-кодирования;
+/// 3) vk_user_id берётся только после успешной проверки подписи.</summary>
+public sealed class VkAuthService(IOptions<VkOptions> options, IHostEnvironment environment) : IVkAuthService
 {
+    private const string SignParam = "sign";
+
+    private static readonly string[] SigningKeys =
+    [
+        "vk_app_id",
+        "vk_are_notifications_enabled",
+        "vk_is_app_user",
+        "vk_language",
+        "vk_platform",
+        "vk_ref",
+        "vk_ts",
+        "vk_user_id"
+    ];
+
     private readonly VkOptions _options = options.Value;
 
-    public Task<long> VerifyAndGetVkUserIdAsync(
-        int appId,
-        long vkUserId,
-        string? sign,
-        string? queryString,
-        CancellationToken cancellationToken = default)
+    public VkLaunchIdentity VerifyLaunchParams(string launchParams)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        // В development-режиме (секрет не настроен) пропускаем строгую проверку подписи,
-        // но всё равно принимаем только переданный vk_user_id.
-        if (_options.IsDevelopment)
+        var source = launchParams.TrimStart();
+        // ВК отдаёт параметры запуска, возможно, с ведущим '?'.
+        if (source.StartsWith('?'))
         {
-            return Task.FromResult(vkUserId);
+            source = source[1..];
         }
 
-        if (_options.AppId != appId)
+        if (string.IsNullOrWhiteSpace(source))
         {
-            throw new VkAuthException("Application id does not match.");
+            throw new VkAuthException("Missing required launch parameters.");
+        }
+
+        var parameters = ParseQuery(source);
+
+        // УРЛ-декорированный sign, который ВК кладёт в query.
+        var providedSign = parameters.TryGetValue(SignParam, out var rawSign)
+            ? HttpUtility.UrlDecode(rawSign)
+            : null;
+
+        // Development-only быстрый вход без подписи. В Production до этой ветки не дойти,
+        // т.к. ниже выполняется строгая проверка.
+        if (_options.AllowUnsignedLaunchParams && environment.IsDevelopment())
+        {
+            return ExtractIdentity(parameters);
         }
 
         if (string.IsNullOrWhiteSpace(_options.Secret))
@@ -40,32 +64,63 @@ public sealed class VkAuthService(IOptions<VkOptions> options) : IVkAuthService
             throw new VkAuthException("Vk secret is not configured.");
         }
 
-        if (string.IsNullOrWhiteSpace(sign) || string.IsNullOrWhiteSpace(queryString))
+        if (string.IsNullOrWhiteSpace(providedSign))
         {
-            throw new VkAuthException("Missing required launch parameters.");
+            throw new VkAuthException("Launch signature is missing.");
         }
 
-        var parameters = ParseQuery(queryString);
-
-        // vk_user_id обязательно должно быть среди подписанных параметров запуска.
-        if (!parameters.TryGetValue("vk_user_id", out var signedVkId)
-            || !long.TryParse(signedVkId, out var signedUserId))
+        // vk_app_id проверяется ДО извлечения vk_user_id.
+        if (!TryGetInt(parameters, "vk_app_id", out var appId) || appId != _options.AppId)
         {
-            throw new VkAuthException("vk_user_id is missing in launch parameters.");
+            throw new VkAuthException("Application id does not match.");
         }
 
-        var expected = ComputeSign(parameters, _options.Secret);
-        var actual = HttpUtility.UrlDecode(sign);
+        // Подписываются только параметры из зафиксированного набора;
+        // vk_are_notifications_enabled / vk_is_app_user включаются, только когда равно "1"
+        // (ВК опускает "=0" записи при подписи).
+        var valuesToSign = parameters
+            .Where(kvp => SigningKeys.Contains(kvp.Key, StringComparer.Ordinal))
+            .Where(kvp => kvp.Key is not ("vk_are_notifications_enabled" or "vk_is_app_user")
+                          || kvp.Value == "1")
+            .OrderBy(kvp => kvp.Key, StringComparer.Ordinal)
+            .Select(kvp => $"{kvp.Key}={kvp.Value}");
+
+        var message = string.Join("&", valuesToSign);
+        var expected = ComputeSign(message, _options.Secret);
 
         if (!CryptographicOperations.FixedTimeEquals(
                 Encoding.UTF8.GetBytes(expected),
-                Encoding.UTF8.GetBytes(actual)))
+                Encoding.UTF8.GetBytes(providedSign)))
         {
             throw new VkAuthException("Launch signature is invalid.");
         }
 
-        // Принимаем только тот vk_user_id, который был подписан.
-        return Task.FromResult(signedUserId == vkUserId ? vkUserId : signedUserId);
+        return ExtractIdentity(parameters);
+    }
+
+    private static VkLaunchIdentity ExtractIdentity(IReadOnlyDictionary<string, string> parameters)
+    {
+        // vk_user_id извлекаем только после успешной проверки подписи.
+        if (!TryGetLong(parameters, "vk_user_id", out var vkUserId))
+        {
+            throw new VkAuthException("vk_user_id is missing in launch parameters.");
+        }
+
+        TryGetInt(parameters, "vk_app_id", out var appId);
+
+        return new VkLaunchIdentity(vkUserId, appId);
+    }
+
+    private static string ComputeSign(string message, string secret)
+    {
+        using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(secret));
+        var hash = hmac.ComputeHash(Encoding.UTF8.GetBytes(message));
+
+        // base64url: '+', '/', '=' -> '-', '_', ''.
+        return Convert.ToBase64String(hash)
+            .TrimEnd('=')
+            .Replace('+', '-')
+            .Replace('/', '_');
     }
 
     private static Dictionary<string, string> ParseQuery(string queryString)
@@ -80,29 +135,15 @@ public sealed class VkAuthService(IOptions<VkOptions> options) : IVkAuthService
         return parameters;
     }
 
-    private static string ComputeSign(IDictionary<string, string> parameters, string secret)
+    private static bool TryGetInt(IReadOnlyDictionary<string, string> parameters, string key, out int value)
     {
-        var values = parameters
-            .Where(kvp => !string.Equals(kvp.Key, "sign", StringComparison.Ordinal))
-            .OrderBy(kvp => kvp.Key, StringComparer.Ordinal)
-            .Select(kvp => $"{kvp.Key}={kvp.Value}")
-            .ToList();
+        value = 0;
+        return parameters.TryGetValue(key, out var raw) && int.TryParse(raw, out value);
+    }
 
-        var joined = string.Join("&", values);
-        var signParams = $"{joined}{secret}";
-
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(signParams));
-        var hex = Convert.ToHexString(hash).ToLowerInvariant();
-
-        // ВК собирает hex-символы на нечётных позициях (индексы 1,3,...,63) — 32 символа,
-        // затем интерпретирует их как ASCII-строку и кодирует в Base64.
-        var odd = new char[32];
-        for (var i = 0; i < 32; i++)
-        {
-            odd[i] = hex[i * 2 + 1];
-        }
-
-        var oddStr = new string(odd);
-        return Convert.ToBase64String(Encoding.ASCII.GetBytes(oddStr));
+    private static bool TryGetLong(IReadOnlyDictionary<string, string> parameters, string key, out long value)
+    {
+        value = 0;
+        return parameters.TryGetValue(key, out var raw) && long.TryParse(raw, out value);
     }
 }

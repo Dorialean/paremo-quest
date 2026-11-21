@@ -36,6 +36,13 @@ namespace Quest.Dal.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("ExclusiveGroupKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateOnly>("MoscowDate")
+                        .HasColumnType("date");
+
                     b.Property<string>("OperationKey")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -53,6 +60,8 @@ namespace Quest.Dal.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ActivityId");
+
+                    b.HasIndex("ExclusiveGroupKey");
 
                     b.HasIndex("OperationKey")
                         .IsUnique();
@@ -79,6 +88,10 @@ namespace Quest.Dal.Migrations
                     b.Property<bool>("Enabled")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("ExclusiveGroupKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -94,6 +107,8 @@ namespace Quest.Dal.Migrations
 
                     b.HasIndex("ActivityTypeId");
 
+                    b.HasIndex("ExclusiveGroupKey");
+
                     b.HasIndex("ZoneId");
 
                     b.ToTable("Activities");
@@ -107,6 +122,11 @@ namespace Quest.Dal.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
                     b.Property<int?>("MaxTotalPoints")
                         .HasColumnType("integer");
 
@@ -117,6 +137,9 @@ namespace Quest.Dal.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Code")
+                        .IsUnique();
+
                     b.HasIndex("Name")
                         .IsUnique();
 
@@ -126,22 +149,26 @@ namespace Quest.Dal.Migrations
                         new
                         {
                             Id = 1,
+                            Code = "single",
                             Name = "Single"
                         },
                         new
                         {
                             Id = 2,
+                            Code = "claw",
                             Name = "Hvatayka"
                         },
                         new
                         {
                             Id = 3,
+                            Code = "purchase",
                             MaxTotalPoints = 8,
                             Name = "Purchase"
                         },
                         new
                         {
                             Id = 4,
+                            Code = "photo",
                             Name = "Photo"
                         });
                 });
@@ -173,6 +200,9 @@ namespace Quest.Dal.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<DateOnly>("MoscowDate")
+                        .HasColumnType("date");
+
                     b.Property<string>("NewValue")
                         .HasColumnType("text");
 
@@ -187,6 +217,77 @@ namespace Quest.Dal.Migrations
                     b.HasIndex("EntityType", "EntityId");
 
                     b.ToTable("AuditLogs");
+                });
+
+            modelBuilder.Entity("Quest.Dal.Contexts.Quest.Entities.BalanceAdjustment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AdjustedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("BalanceAfter")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("BalanceBefore")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Delta")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("MoscowDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdjustedByUserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("BalanceAdjustments");
+                });
+
+            modelBuilder.Entity("Quest.Dal.Contexts.Quest.Entities.BotConversation", b =>
+                {
+                    b.Property<long>("VkUserId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("VkUserId"));
+
+                    b.Property<string>("ContextJson")
+                        .HasColumnType("text");
+
+                    b.Property<int>("FailedPinAttempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("State")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("VkUserId");
+
+                    b.ToTable("BotConversations");
                 });
 
             modelBuilder.Entity("Quest.Dal.Contexts.Quest.Entities.DailyStock", b =>
@@ -217,7 +318,16 @@ namespace Quest.Dal.Migrations
                     b.HasIndex("ProductId", "Date")
                         .IsUnique();
 
-                    b.ToTable("DailyStocks");
+                    b.ToTable("DailyStocks", t =>
+                        {
+                            t.HasCheckConstraint("CK_DailyStocks_Issued", "\"Issued\" >= 0");
+
+                            t.HasCheckConstraint("CK_DailyStocks_Quota", "\"Quota\" >= 0");
+
+                            t.HasCheckConstraint("CK_DailyStocks_Reserved", "\"Reserved\" >= 0");
+
+                            t.HasCheckConstraint("CK_DailyStocks_Total", "\"Reserved\" + \"Issued\" <= \"Quota\"");
+                        });
                 });
 
             modelBuilder.Entity("Quest.Dal.Contexts.Quest.Entities.Issuance", b =>
@@ -234,10 +344,26 @@ namespace Quest.Dal.Migrations
                     b.Property<DateTime>("IssuedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateOnly>("MoscowDate")
+                        .HasColumnType("date");
+
                     b.Property<int>("ProductId")
                         .HasColumnType("integer");
 
                     b.Property<int>("ReservationId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ReversalReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("ReversedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ReversedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Status")
                         .HasColumnType("integer");
 
                     b.Property<int>("UserId")
@@ -387,6 +513,16 @@ namespace Quest.Dal.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CancelledByUserId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -395,6 +531,9 @@ namespace Quest.Dal.Migrations
 
                     b.Property<DateTime>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("MoscowDate")
+                        .HasColumnType("date");
 
                     b.Property<int>("Status")
                         .HasColumnType("integer");
@@ -424,9 +563,13 @@ namespace Quest.Dal.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
 
                     b.ToTable("Roles");
 
@@ -451,6 +594,32 @@ namespace Quest.Dal.Migrations
                             Id = 4,
                             Name = "Администратор"
                         });
+                });
+
+            modelBuilder.Entity("Quest.Dal.Contexts.Quest.Entities.StaffProfile", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<DateTime?>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ZoneId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("UserId");
+
+                    b.HasIndex("ZoneId");
+
+                    b.ToTable("StaffProfiles");
                 });
 
             modelBuilder.Entity("Quest.Dal.Contexts.Quest.Entities.User", b =>
@@ -494,6 +663,51 @@ namespace Quest.Dal.Migrations
                     b.HasIndex("RoleId");
 
                     b.ToTable("UsersToRoles");
+                });
+
+            modelBuilder.Entity("Quest.Dal.Contexts.Quest.Entities.VkBotInboxEvent", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("EventId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("LastError")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PayloadJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("ProcessedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventId")
+                        .IsUnique();
+
+                    b.ToTable("VkBotInboxEvents");
                 });
 
             modelBuilder.Entity("Quest.Dal.Contexts.Quest.Entities.Zone", b =>
@@ -563,6 +777,25 @@ namespace Quest.Dal.Migrations
                     b.Navigation("ActivityType");
 
                     b.Navigation("Zone");
+                });
+
+            modelBuilder.Entity("Quest.Dal.Contexts.Quest.Entities.BalanceAdjustment", b =>
+                {
+                    b.HasOne("Quest.Dal.Contexts.Quest.Entities.User", "AdjustedByUser")
+                        .WithMany("BalanceAdjustmentsMade")
+                        .HasForeignKey("AdjustedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Quest.Dal.Contexts.Quest.Entities.User", "User")
+                        .WithMany("BalanceAdjustments")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AdjustedByUser");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Quest.Dal.Contexts.Quest.Entities.DailyStock", b =>
@@ -644,6 +877,24 @@ namespace Quest.Dal.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Quest.Dal.Contexts.Quest.Entities.StaffProfile", b =>
+                {
+                    b.HasOne("Quest.Dal.Contexts.Quest.Entities.User", "User")
+                        .WithOne("StaffProfile")
+                        .HasForeignKey("Quest.Dal.Contexts.Quest.Entities.StaffProfile", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Quest.Dal.Contexts.Quest.Entities.Zone", "Zone")
+                        .WithMany("StaffProfiles")
+                        .HasForeignKey("ZoneId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("User");
+
+                    b.Navigation("Zone");
+                });
+
             modelBuilder.Entity("Quest.Dal.Contexts.Quest.Entities.UserToRole", b =>
                 {
                     b.HasOne("Quest.Dal.Contexts.Quest.Entities.Role", "Role")
@@ -706,9 +957,15 @@ namespace Quest.Dal.Migrations
                 {
                     b.Navigation("Accruals");
 
+                    b.Navigation("BalanceAdjustments");
+
+                    b.Navigation("BalanceAdjustmentsMade");
+
                     b.Navigation("Issuances");
 
                     b.Navigation("Reservations");
+
+                    b.Navigation("StaffProfile");
 
                     b.Navigation("UsersToRoles");
                 });
@@ -716,6 +973,8 @@ namespace Quest.Dal.Migrations
             modelBuilder.Entity("Quest.Dal.Contexts.Quest.Entities.Zone", b =>
                 {
                     b.Navigation("Activities");
+
+                    b.Navigation("StaffProfiles");
                 });
 #pragma warning restore 612, 618
         }

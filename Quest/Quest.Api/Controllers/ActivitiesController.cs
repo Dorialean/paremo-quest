@@ -1,14 +1,15 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Quest.Api.Security;
 using Quest.Contracts.Requests;
 using Quest.Contracts.Responses;
-using Quest.Dal.Contexts.Quest;
 using Quest.Domain.Services;
-using Microsoft.EntityFrameworkCore;
 
 namespace Quest.Api.Controllers;
 
 [ApiController]
-public sealed class ActivitiesController(IAccrualService accrualService, QuestContext context) : ControllerBase
+[Authorize(Policy = AuthPolicies.Player)]
+public sealed class ActivitiesController(IAccrualService accrualService, ICurrentUser currentUser) : ControllerBase
 {
     [HttpPost(ApiEndpoints.Activities.Scan)]
     [ProducesResponseType<ScanQrResponse>(StatusCodes.Status200OK)]
@@ -16,36 +17,15 @@ public sealed class ActivitiesController(IAccrualService accrualService, QuestCo
         [FromBody] ScanQrRequest request,
         CancellationToken cancellationToken)
     {
-        var userId = 0; // TODO: берём из CurrentUser.
-        var result = await accrualService.AccrueAsync(userId, request.QrToken, cancellationToken);
+        var result = await accrualService.AccrueAsync(currentUser.UserId, request.QrToken, cancellationToken);
 
         return Ok(new ScanQrResponse(
             result.Success,
+            result.Status,
             result.Message,
             result.PointsAwarded,
             result.NewBalance,
             result.ActivityId,
             result.ActivityName));
-    }
-
-    /// <summary>Отдаёт view список активностей с QR-токенами для рендера QR-изображений (Фаза E).</summary>
-    [HttpGet(ApiEndpoints.Activities.Available)]
-    [ProducesResponseType<IReadOnlyList<ActivityQrResponse>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> Available(CancellationToken cancellationToken)
-    {
-        var rows = await context.Activities
-            .AsNoTracking()
-            .Where(a => a.Enabled)
-            .SelectMany(a => a.QrCodes, (a, q) => new ActivityQrResponse(
-                a.Id,
-                a.ZoneId,
-                a.Name,
-                a.Points,
-                q.Token,
-                q.Enabled,
-                q.ExpiresAt))
-            .ToListAsync(cancellationToken);
-
-        return Ok(rows);
     }
 }

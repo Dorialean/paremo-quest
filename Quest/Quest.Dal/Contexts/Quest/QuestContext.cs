@@ -19,6 +19,10 @@ public class QuestContext(DbContextOptions<QuestContext> options) : DbContext(op
     public DbSet<Reservation> Reservations => Set<Reservation>();
     public DbSet<Issuance> Issuances => Set<Issuance>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<StaffProfile> StaffProfiles => Set<StaffProfile>();
+    public DbSet<BotConversation> BotConversations => Set<BotConversation>();
+    public DbSet<VkBotInboxEvent> VkBotInboxEvents => Set<VkBotInboxEvent>();
+    public DbSet<BalanceAdjustment> BalanceAdjustments => Set<BalanceAdjustment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

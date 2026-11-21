@@ -10,6 +10,9 @@ public class IssuanceConfiguration : IEntityTypeConfiguration<Issuance>
     {
         builder.HasKey(i => i.Id);
         builder.Property(i => i.Id).ValueGeneratedOnAdd();
+        builder.Property(i => i.MoscowDate).HasColumnType("date");
+        builder.Property(i => i.ReversalReason).HasMaxLength(500);
+        builder.Property(i => i.Status).HasConversion<int>();
 
         builder.HasOne(i => i.Reservation)
             .WithOne(r => r.Issuance)

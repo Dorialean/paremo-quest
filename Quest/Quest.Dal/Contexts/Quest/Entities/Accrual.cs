@@ -22,4 +22,10 @@ public class Accrual
 
     /// <summary>Уникальный ключ операции.</summary>
     public required string OperationKey { get; set; }
+
+    /// <summary>Дата начисления по Москве (только дата).</summary>
+    public DateOnly MoscowDate { get; set; }
+
+    /// <summary>Ключ взаимоисключающей группы.</summary>
+    public string? ExclusiveGroupKey { get; set; }
 }

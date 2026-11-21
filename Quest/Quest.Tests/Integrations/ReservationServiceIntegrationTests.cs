@@ -3,113 +3,230 @@ using Microsoft.EntityFrameworkCore;
 using Quest.Common.Abstractions;
 using Quest.Dal.Contexts.Quest;
 using Quest.Dal.Contexts.Quest.Entities;
+using Quest.Domain.Exceptions;
 using Quest.Domain.Services;
-using Testcontainers.PostgreSql;
+using Quest.Tests.Helpers;
 
 namespace Quest.Tests.Integrations;
 
 public sealed class ReservationServiceIntegrationTests : IAsyncLifetime
 {
-    private PostgreSqlContainer _container = null!;
-    private QuestContext _context = null!;
+    private readonly PostgreSqlTestDatabase _db = new();
+    private readonly FakeClock _clock = new();
 
     public async Task InitializeAsync()
     {
-        (_context, _container) = await TestDb.CreateAsync();
+        await _db.InitializeAsync();
+        _clock.UtcNow = DateTime.UtcNow;
     }
 
-    public async Task DisposeAsync()
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    private static ReservationService CreateService(QuestContext ctx, IClock clock) =>
+        new(ctx, clock, new AuditService(ctx, clock));
+
+    // -----------------------------------------------------------------------------
+    // 1) quota=1, два пользователя, два параллельных контекста -> ровно одна Active бронь.
+    // -----------------------------------------------------------------------------
+    [SkippableFact]
+    public async Task CreateReservation_SingleUnitTwoUsersConcurrently_ExactlyOneActive()
     {
-        await _context.DisposeAsync();
-        await _container.DisposeAsync();
-    }
+        Skip.IfNot(PostgreSqlTestDatabase.IsConnectionConfigured, "Нет строки подключения PostgreSQL.");
 
-    private async Task<(Product Product, List<User> Users, DailyStock Stock)> SeedAsync(int quota, int userCount)
-    {
-        var productType = new ProductType { Name = "Большой", RequiredLevel = 22 };
-        _context.ProductTypes.Add(productType);
-        await _context.SaveChangesAsync();
-
-        var product = new Product
+        int productId;
+        int userIdA;
+        int userIdB;
+        await using (var seedCtx = _db.CreateContext())
         {
-            Name = "Бутылка",
-            Sku = "BOTTLE",
-            ProductTypeId = productType.Id
-        };
-        _context.Products.Add(product);
-        await _context.SaveChangesAsync();
-
-        var stock = new DailyStock
-        {
-            ProductId = product.Id,
-            Date = DateOnly.FromDateTime(DateTime.UtcNow),
-            Quota = quota,
-            Reserved = 0,
-            Issued = 0
-        };
-        _context.DailyStocks.Add(stock);
-        await _context.SaveChangesAsync();
-
-        var users = new List<User>();
-        for (var i = 0; i < userCount; i++)
-        {
-            var user = new User { VkId = 10000L + i, RegisteredAt = DateTime.UtcNow, Balance = 30 };
-            _context.Users.Add(user);
-            users.Add(user);
+            var (product, _) = await TestData.SeedProductAndStockAsync(seedCtx, _clock.MoscowToday, quota: 1);
+            productId = product.Id;
+            var userA = await TestData.SeedUserAsync(seedCtx, 10000, balance: 30);
+            var userB = await TestData.SeedUserAsync(seedCtx, 10001, balance: 30);
+            userIdA = userA.Id;
+            userIdB = userB.Id;
         }
 
-        await _context.SaveChangesAsync();
-
-        // Даём пользователям уровень, чтобы пройти проверку.
-        var saved = await _context.Users.Where(u => u.VkId >= 10000L).ToListAsync();
-        foreach (var u in saved)
+        await using (var ctxA = _db.CreateContext())
+        await using (var ctxB = _db.CreateContext())
         {
-            u.Balance = 30;
+            var serviceA = CreateService(ctxA, _clock);
+            var serviceB = CreateService(ctxB, _clock);
+
+            var results = await Task.WhenAll(
+                serviceA.CreateReservationAsync(userIdA, productId),
+                serviceB.CreateReservationAsync(userIdB, productId));
+
+            var successful = results.Where(r => !string.IsNullOrEmpty(r?.BookingCode)).ToList();
+            successful.Should().HaveCount(1);
         }
 
-        await _context.SaveChangesAsync();
-
-        return (product, saved, stock);
+        await using var checkCtx = _db.CreateContext();
+        (await checkCtx.Reservations.CountAsync(r => r.Status == ReservationStatus.Active)).Should().Be(1);
+        var stock = await checkCtx.DailyStocks.SingleAsync();
+        stock.Reserved.Should().Be(1);
     }
 
-    [Fact]
-    public async Task CreateReservationAsync_Should_OnlyAllowOne_When_TwoConcurrentLastRequests()
+    // -----------------------------------------------------------------------------
+    // 2) Один пользователь не может иметь две активные брони.
+    // -----------------------------------------------------------------------------
+    [SkippableFact]
+    public async Task CreateReservation_SecondActiveForSameUser_Throws_ActiveReservationExists()
     {
-        // Arrange
-        var (product, users, _) = await SeedAsync(quota: 1, userCount: 2);
-        var service = new ReservationService(_context, new SystemClock());
+        Skip.IfNot(PostgreSqlTestDatabase.IsConnectionConfigured, "Нет строки подключения PostgreSQL.");
 
-        // Act
-        var first = await service.CreateReservationAsync(users[0].Id, product.Id);
-        var second = await service.CreateReservationAsync(users[1].Id, product.Id);
+        int productId;
+        int userId;
+        await using (var seedCtx = _db.CreateContext())
+        {
+            var (product, _) = await TestData.SeedProductAndStockAsync(seedCtx, _clock.MoscowToday, quota: 5);
+            productId = product.Id;
+            var user = await TestData.SeedUserAsync(seedCtx, 20000, balance: 30);
+            userId = user.Id;
+        }
 
-        // Assert
-        first.Should().NotBeNull();
+        await using var ctx = _db.CreateContext();
+        var service = CreateService(ctx, _clock);
+        var first = await service.CreateReservationAsync(userId, productId);
         first!.BookingCode.Should().NotBeEmpty();
-        second.Should().NotBeNull();
-        second!.BookingCode.Should().BeEmpty(); // остаток отсутствует
+
+        var act = async () => await service.CreateReservationAsync(userId, productId);
+        await act.Should().ThrowAsync<DomainException>()
+            .Where(e => e.Code == "active_reservation_exists");
     }
 
-    [Fact]
-    public async Task ExpireStaleReservationsAsync_Should_ReturnUnit_When_ReservationExpired()
+    // -----------------------------------------------------------------------------
+    // 3) Истечение возвращает Reserved и позволяет сделать новую бронь позже.
+    // -----------------------------------------------------------------------------
+    [SkippableFact]
+    public async Task ExpireIfNeeded_ReturnsUnit_AndLetsNewReservation()
     {
-        // Arrange
-        var (product, users, stock) = await SeedAsync(quota: 1, userCount: 1);
-        var service = new ReservationService(_context, new SystemClock());
-        var first = await service.CreateReservationAsync(users[0].Id, product.Id);
-        first!.BookingCode.Should().NotBeEmpty();
+        Skip.IfNot(PostgreSqlTestDatabase.IsConnectionConfigured, "Нет строки подключения PostgreSQL.");
 
-        // Проталкиваем истечение.
-        var reservation = await _context.Reservations.FirstAsync(r => r.UserId == users[0].Id);
-        reservation.ExpiresAt = DateTime.UtcNow.AddMinutes(-1);
-        await _context.SaveChangesAsync();
+        int productId;
+        int dailyStockId;
+        int userId;
+        await using (var seedCtx = _db.CreateContext())
+        {
+            var (product, stock) = await TestData.SeedProductAndStockAsync(seedCtx, _clock.MoscowToday, quota: 1);
+            productId = product.Id;
+            dailyStockId = stock.Id;
+            var user = await TestData.SeedUserAsync(seedCtx, 30000, balance: 30);
+            userId = user.Id;
+        }
 
-        // Act
-        var expired = await service.ExpireStaleReservationsAsync();
+        // Создаём броню напрямую в прошлом.
+        int expiryResId;
+        await using (var seedCtx = _db.CreateContext())
+        {
+            var past = await TestData.SeedPendingReservationAsync(
+                seedCtx, userId, dailyStockId, _clock.UtcNow.AddMinutes(-1), _clock.MoscowToday);
+            expiryResId = past.Id;
+        }
 
-        // Assert
-        expired.Should().Be(1);
-        var refreshed = await _context.DailyStocks.FirstAsync(d => d.Id == stock.Id);
-        refreshed.Reserved.Should().Be(0);
+        await using var ctx = _db.CreateContext();
+        var service = CreateService(ctx, _clock);
+
+        // Истекаем.
+        await service.ExpireIfNeededAsync(expiryResId);
+
+        // Reserved вернулся.
+        (await ctx.DailyStocks.Where(d => d.Id == dailyStockId).Select(d => d.Reserved).SingleAsync()).Should().Be(0);
+        (await ctx.Reservations.Where(r => r.Id == expiryResId).Select(r => r.Status).SingleAsync())
+            .Should().Be(ReservationStatus.Expired);
+
+        // Теперь можно сделать новую бронь.
+        var later = await service.CreateReservationAsync(userId, productId);
+        later!.BookingCode.Should().NotBeEmpty();
+    }
+
+    // -----------------------------------------------------------------------------
+    // 4) Два параллельных процесса истечения не освобождают одну единицу дважды.
+    // -----------------------------------------------------------------------------
+    [SkippableFact]
+    public async Task ExpireIfNeeded_ConcurrentTwoContexts_ReturnsUnitOnce()
+    {
+        Skip.IfNot(PostgreSqlTestDatabase.IsConnectionConfigured, "Нет строки подключения PostgreSQL.");
+
+        int dailyStockId;
+        int userId;
+        int resId;
+        await using (var seedCtx = _db.CreateContext())
+        {
+            var (_, seededStock) = await TestData.SeedProductAndStockAsync(seedCtx, _clock.MoscowToday, quota: 3);
+            dailyStockId = seededStock.Id;
+            var user = await TestData.SeedUserAsync(seedCtx, 40000, balance: 30);
+            userId = user.Id;
+            var res = await TestData.SeedPendingReservationAsync(
+                seedCtx, userId, dailyStockId, _clock.UtcNow.AddMinutes(-1), _clock.MoscowToday);
+            resId = res.Id;
+        }
+
+        await using (var ctxA = _db.CreateContext())
+        await using (var ctxB = _db.CreateContext())
+        {
+            var serviceA = CreateService(ctxA, _clock);
+            var serviceB = CreateService(ctxB, _clock);
+
+            await Task.WhenAll(
+                serviceA.ExpireIfNeededAsync(resId),
+                serviceB.ExpireIfNeededAsync(resId));
+        }
+
+        await using var checkCtx = _db.CreateContext();
+        var stock = await checkCtx.DailyStocks.SingleAsync(d => d.Id == dailyStockId);
+        stock.Reserved.Should().Be(0); // декремент ровно один раз
+        (await checkCtx.Reservations.Where(r => r.Id == resId).Select(r => r.Status).SingleAsync())
+            .Should().Be(ReservationStatus.Expired);
+    }
+
+    // -----------------------------------------------------------------------------
+    // 5) Следующий день по Москве использует квоту нового дня.
+    // -----------------------------------------------------------------------------
+    [SkippableFact]
+    public async Task CreateReservation_UsesNextMoscowDayQuota()
+    {
+        Skip.IfNot(PostgreSqlTestDatabase.IsConnectionConfigured, "Нет строки подключения PostgreSQL.");
+
+        int productId;
+        int userId;
+        var today = _clock.MoscowToday;
+        var tomorrow = today.AddDays(1);
+
+        await using (var seedCtx = _db.CreateContext())
+        {
+            var (product, _) = await TestData.SeedProductAndStockAsync(seedCtx, today, quota: 0);
+            productId = product.Id;
+            // Вчерашняя квота исчерпана; завтрашняя — 1.
+            await TestData.SeedProductAndStockAsync(seedCtx, tomorrow, quota: 1); // создаёт новый продукт
+            var user = await TestData.SeedUserAsync(seedCtx, 50000, balance: 30);
+            userId = user.Id;
+        }
+
+        // Time still "today" — no stock available.
+        await using (var ctx = _db.CreateContext())
+        {
+            var service = CreateService(ctx, _clock);
+            var res = await service.CreateReservationAsync(userId, productId);
+            res!.BookingCode.Should().BeEmpty(); // сегодня квоты нет
+        }
+
+        // Переходим на следующий день.
+        _clock.Advance(TimeSpan.FromDays(1));
+
+        await using (var ctx = _db.CreateContext())
+        {
+            var service = CreateService(ctx, _clock);
+            var res = await service.CreateReservationAsync(userId, productId);
+            res!.BookingCode.Should().NotBeEmpty();
+
+            // Бронь привязана к остатку на завтрашний день.
+            var stockId = res.DailyStockId;
+            (await ctx.DailyStocks.Where(d => d.Id == stockId).Select(d => d.Date).SingleAsync()).Should().Be(tomorrow);
+        }
+
+        await using var checkCtx = _db.CreateContext();
+        var stock = await checkCtx.DailyStocks.SingleOrDefaultAsync(d => d.Date == tomorrow && d.ProductId == productId);
+        stock.Should().NotBeNull();
+        stock!.Reserved.Should().Be(1);
     }
 }

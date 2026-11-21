@@ -9,6 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.0" />
     <PackageReference Include="FluentValidation" Version="11.11.0" />
     <PackageReference Include="FluentValidation.AspNetCore" Version="11.3.0" />
     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="11.11.0" />
@@ -26,6 +27,7 @@
     <ProjectReference Include="..\Quest.Contracts\Quest.Contracts.csproj" />
     <ProjectReference Include="..\Quest.Dal\Quest.Dal.csproj" />
     <ProjectReference Include="..\Quest.Domain\Quest.Domain.csproj" />
+    <ProjectReference Include="..\Quest.VkBot\Quest.VkBot.csproj" />
   </ItemGroup>
 
 </Project>

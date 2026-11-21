@@ -1,156 +1,198 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Quest.Common.Abstractions;
 using Quest.Dal.Contexts.Quest;
 using Quest.Dal.Contexts.Quest.Entities;
 using Quest.Domain.Services;
-using Testcontainers.PostgreSql;
+using Quest.Tests.Helpers;
 
 namespace Quest.Tests.Integrations;
 
 public sealed class AccrualServiceIntegrationTests : IAsyncLifetime
 {
-    private PostgreSqlContainer _container = null!;
-    private QuestContext _context = null!;
+    private readonly PostgreSqlTestDatabase _db = new();
 
-    public async Task InitializeAsync()
+    public async Task InitializeAsync() => await _db.InitializeAsync();
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    private static AccrualService CreateService(QuestContext ctx, IClock clock) => new(ctx, clock);
+
+    // -----------------------------------------------------------------------------
+    // 1) Два идентичных скана QR одновременно -> только одно начисление / один балах.
+    // -----------------------------------------------------------------------------
+    [SkippableFact]
+    public async Task AccrueAsync_ConcurrentSameQr_TwoContexts_AwardsOnce()
     {
-        (_context, _container) = await TestDb.CreateAsync();
-    }
+        Skip.IfNot(PostgreSqlTestDatabase.IsConnectionConfigured, "Нет строки подключения PostgreSQL.");
 
-    public async Task DisposeAsync()
-    {
-        await _context.DisposeAsync();
-        await _container.DisposeAsync();
-    }
-
-    private async Task<(User User, QrCode Qr)> SeedAsync(string activityName, int activityTypeName, int points)
-    {
-        var zone = new Zone { Name = "Zone", Order = 1 };
-        _context.Zones.Add(zone);
-        await _context.SaveChangesAsync();
-
-        var activityType = new ActivityType
+        // Seed (создаём активность + QR + пользователя в отдельном context).
+        int userId;
+        string qrToken;
+        int activityId;
+        await using (var seedCtx = _db.CreateContext())
         {
-            Name = activityTypeName switch
-            {
-                3 => "Purchase",
-                2 => "Hvatayka",
-                _ => "Single"
-            },
-            MaxTotalPoints = activityTypeName == 3 ? 8 : null
-        };
-        _context.ActivityTypes.Add(activityType);
-        await _context.SaveChangesAsync();
+            var (_, _, _, qr) = await TestData.SeedActivityAsync(seedCtx, "single", "Фото", points: 2);
+            qrToken = qr.Token;
+            activityId = qr.ActivityId;
+            var user = await TestData.SeedUserAsync(seedCtx, 1000);
+            userId = user.Id;
+        }
 
-        var activity = new Activity
+        var clock = new FakeClock();
+
+        // Act: два параллельных контекста, два одинаковых скана.
+        await using (var ctxA = _db.CreateContext())
+        await using (var ctxB = _db.CreateContext())
         {
-            ZoneId = zone.Id,
-            ActivityTypeId = activityType.Id,
-            Name = activityName,
-            Points = points,
-            Enabled = true
-        };
-        _context.Activities.Add(activity);
-        await _context.SaveChangesAsync();
+            var serviceA = CreateService(ctxA, clock);
+            var serviceB = CreateService(ctxB, clock);
 
-        var qr = new QrCode { ActivityId = activity.Id, Token = Guid.NewGuid().ToString("N"), Enabled = true };
-        _context.QrCodes.Add(qr);
-        await _context.SaveChangesAsync();
+            var results = await Task.WhenAll(
+                serviceA.AccrueAsync(userId, qrToken),
+                serviceB.AccrueAsync(userId, qrToken));
 
-        var user = new User { VkId = 1000L, RegisteredAt = DateTime.UtcNow, Balance = 0 };
-        _context.Users.Add(user);
-        await _context.SaveChangesAsync();
+            // Assert: ровно один успех.
+            results.Count(r => r.Success).Should().Be(1);
+            results.Where(r => r.Success).Sum(r => r.PointsAwarded).Should().Be(2);
+        }
 
-        return (user, qr);
+        // Проверяем счётчики через свежий контекст (без change-tracker).
+        await using var checkCtx = _db.CreateContext();
+        (await checkCtx.Accruals.CountAsync(a => a.UserId == userId)).Should().Be(1);
+        (await checkCtx.Accruals.CountAsync(a => a.UserId == userId && a.ActivityId == activityId)).Should().Be(1);
+        (await checkCtx.Users.Where(u => u.Id == userId).Select(u => u.Balance).SingleAsync()).Should().Be(2);
     }
 
-    [Fact]
-    public async Task AccrueAsync_Should_AwardPointsOnce_When_SameQrScannedTwice()
+    // -----------------------------------------------------------------------------
+    // 2) Два разных исхода claw-попытки одновременно -> только одна строка Accrual
+    //    (исключающая группа ExclusiveGroupKey гарантирует уникальность).
+    // -----------------------------------------------------------------------------
+    [SkippableFact]
+    public async Task AccrueAsync_ConcurrentClawOutcomes_TwoContexts_OnlyOneRecorded()
     {
-        // Arrange
-        var (user, qr) = await SeedAsync("Фотокуб, сторона 1", activityTypeName: 4, points: 2);
-        var service = new AccrualService(_context);
+        Skip.IfNot(PostgreSqlTestDatabase.IsConnectionConfigured, "Нет строки подключения PostgreSQL.");
 
-        // Act
-        var first = await service.AccrueAsync(user.Id, qr.Token);
-        var second = await service.AccrueAsync(user.Id, qr.Token);
+        int userId;
+        string qrFailToken;
+        string qrSuccessToken;
+        await using (var seedCtx = _db.CreateContext())
+        {
+            var (_, _, fail, qrFail) = await TestData.SeedActivityAsync(
+                seedCtx, "claw", "Неудача", points: 0, exclusiveGroupKey: "claw-attempt");
+            var qrSuccess = await TestData.SeedActivityAsync(
+                seedCtx, "claw", "Успех", points: 10, exclusiveGroupKey: "claw-attempt");
+            qrFailToken = qrFail.Token;
+            qrSuccessToken = qrSuccess.Item4.Token;
+            var user = await TestData.SeedUserAsync(seedCtx, 2000);
+            userId = user.Id;
+        }
 
-        // Assert
-        first.Success.Should().BeTrue();
-        first.PointsAwarded.Should().Be(2);
-        second.Success.Should().BeFalse();
-        second.Message.Should().Contain("уже начислены");
-        (await _context.Users.FirstAsync(u => u.Id == user.Id)).Balance.Should().Be(2);
+        var clock = new FakeClock();
+
+        await using (var ctxA = _db.CreateContext())
+        await using (var ctxB = _db.CreateContext())
+        {
+            var serviceA = CreateService(ctxA, clock);
+            var serviceB = CreateService(ctxB, clock);
+
+            // Параллельно: один скан «неудача» (0 баллов), другой — «успех» (10).
+            var results = await Task.WhenAll(
+                serviceA.AccrueAsync(userId, qrFailToken),
+                serviceB.AccrueAsync(userId, qrSuccessToken));
+
+            // Assert: не более одного успеха и не более одной строки.
+            results.Count(r => r.Success).Should().BeLessThanOrEqualTo(1);
+        }
+
+        await using var checkCtx = _db.CreateContext();
+        var accruals = await checkCtx.Accruals.Where(a => a.UserId == userId).ToListAsync();
+        accruals.Should().HaveCount(1);
+        // Единственная зафиксированная попытка — либо успех, либо неудача, но исход взаимоисключающий.
+        accruals[0].ExclusiveGroupKey.Should().Be("claw-attempt");
     }
 
-    [Fact]
-    public async Task AccrueAsync_Should_ApplyPurchaseCap_When_BothQrsScanned()
+    // -----------------------------------------------------------------------------
+    // 3) Два покупочных скана одновременно -> суммарно не больше +8 за день.
+    // -----------------------------------------------------------------------------
+    [SkippableFact]
+    public async Task AccrueAsync_ConcurrentPurchaseQrs_TwoContexts_CapAtEight()
     {
-        // Arrange
-        var zone = new Zone { Name = "Zone", Order = 1 };
-        _context.Zones.Add(zone);
-        var purchase = new ActivityType { Name = "Purchase", MaxTotalPoints = 8 };
-        _context.ActivityTypes.Add(purchase);
-        await _context.SaveChangesAsync();
+        Skip.IfNot(PostgreSqlTestDatabase.IsConnectionConfigured, "Нет строки подключения PostgreSQL.");
 
-        var one = new Activity { ZoneId = zone.Id, ActivityTypeId = purchase.Id, Name = "1 игрушка", Points = 4, Enabled = true };
-        var two = new Activity { ZoneId = zone.Id, ActivityTypeId = purchase.Id, Name = "2+ игрушки", Points = 8, Enabled = true };
-        _context.Activities.AddRange(one, two);
-        await _context.SaveChangesAsync();
+        int userId;
+        string qrOneToken;
+        string qrTwoToken;
+        await using (var seedCtx = _db.CreateContext())
+        {
+            var (_, _, _, qrOne) = await TestData.SeedActivityAsync(seedCtx, "purchase", "1 игрушка", points: 4);
+            var (_, _, _, qrTwo) = await TestData.SeedActivityAsync(seedCtx, "purchase", "2+ игрушки", points: 8);
+            qrOneToken = qrOne.Token;
+            qrTwoToken = qrTwo.Token;
+            var user = await TestData.SeedUserAsync(seedCtx, 3000);
+            userId = user.Id;
+        }
 
-        var qrOne = new QrCode { ActivityId = one.Id, Token = Guid.NewGuid().ToString("N"), Enabled = true };
-        var qrTwo = new QrCode { ActivityId = two.Id, Token = Guid.NewGuid().ToString("N"), Enabled = true };
-        _context.QrCodes.AddRange(qrOne, qrTwo);
+        var clock = new FakeClock();
 
-        var user = new User { VkId = 2000L, RegisteredAt = DateTime.UtcNow, Balance = 0 };
-        _context.Users.Add(user);
-        await _context.SaveChangesAsync();
+        await using (var ctxA = _db.CreateContext())
+        await using (var ctxB = _db.CreateContext())
+        {
+            var serviceA = CreateService(ctxA, clock);
+            var serviceB = CreateService(ctxB, clock);
 
-        var service = new AccrualService(_context);
+            var results = await Task.WhenAll(
+                serviceA.AccrueAsync(userId, qrOneToken),
+                serviceB.AccrueAsync(userId, qrTwoToken));
 
-        // Act
-        var first = await service.AccrueAsync(user.Id, qrOne.Token);
-        var second = await service.AccrueAsync(user.Id, qrTwo.Token);
+            // Assert: оба успешны (разные активности), но суммарно 8 (4+4, до лимита).
+            results.Count(r => r.Success).Should().Be(2);
+            results.Where(r => r.Success).Sum(r => r.PointsAwarded).Should().Be(8);
+        }
 
-        // Assert
-        first.PointsAwarded.Should().Be(4);
-        second.PointsAwarded.Should().Be(4); // только доначисление до лимита 8
-        (await _context.Users.FirstAsync(u => u.Id == user.Id)).Balance.Should().Be(8);
+        await using var checkCtx = _db.CreateContext();
+        (await checkCtx.Users.Where(u => u.Id == userId).Select(u => u.Balance).SingleAsync()).Should().Be(8);
     }
 
-    [Fact]
-    public async Task AccrueAsync_Should_NotAward_When_HvataykaFailureThenSuccess()
+    // -----------------------------------------------------------------------------
+    // 4) Повторный скан QR с 0 баллами -> вторая строка не создаётся.
+    // -----------------------------------------------------------------------------
+    [SkippableFact]
+    public async Task AccrueAsync_RepeatedZeroPointsScan_NoSecondAccrual()
     {
-        // Arrange
-        var zone = new Zone { Name = "Zone", Order = 1 };
-        _context.Zones.Add(zone);
-        var hvatayka = new ActivityType { Name = "Hvatayka", MaxTotalPoints = null };
-        _context.ActivityTypes.Add(hvatayka);
-        await _context.SaveChangesAsync();
+        Skip.IfNot(PostgreSqlTestDatabase.IsConnectionConfigured, "Нет строки подключения PostgreSQL.");
 
-        var fail = new Activity { ZoneId = zone.Id, ActivityTypeId = hvatayka.Id, Name = "Неудача", Points = 0, Enabled = true };
-        var success = new Activity { ZoneId = zone.Id, ActivityTypeId = hvatayka.Id, Name = "Успех", Points = 10, Enabled = true };
-        _context.Activities.AddRange(fail, success);
-        await _context.SaveChangesAsync();
+        int userId;
+        string qrZeroToken;
+        int activityId;
+        await using (var seedCtx = _db.CreateContext())
+        {
+            var (_, _, _, qrZero) = await TestData.SeedActivityAsync(seedCtx, "photo", "Фотокуб", points: 0);
+            qrZeroToken = qrZero.Token;
+            activityId = qrZero.ActivityId;
+            var user = await TestData.SeedUserAsync(seedCtx, 4000);
+            userId = user.Id;
+        }
 
-        var qrFail = new QrCode { ActivityId = fail.Id, Token = Guid.NewGuid().ToString("N"), Enabled = true };
-        var qrSuccess = new QrCode { ActivityId = success.Id, Token = Guid.NewGuid().ToString("N"), Enabled = true };
-        _context.QrCodes.AddRange(qrFail, qrSuccess);
+        var clock = new FakeClock();
 
-        var user = new User { VkId = 3000L, RegisteredAt = DateTime.UtcNow, Balance = 0 };
-        _context.Users.Add(user);
-        await _context.SaveChangesAsync();
+        await using (var ctxA = _db.CreateContext())
+        await using (var ctxB = _db.CreateContext())
+        {
+            var serviceA = CreateService(ctxA, clock);
+            var serviceB = CreateService(ctxB, clock);
 
-        var service = new AccrualService(_context);
+            // Параллельный повторный скан одного и того же QR.
+            var results = await Task.WhenAll(
+                serviceA.AccrueAsync(userId, qrZeroToken),
+                serviceB.AccrueAsync(userId, qrZeroToken));
 
-        // Act
-        var failure = await service.AccrueAsync(user.Id, qrFail.Token);
-        var successAfter = await service.AccrueAsync(user.Id, qrSuccess.Token);
+            // Assert: ровно один успех.
+            results.Count(r => r.Success).Should().Be(1);
+        }
 
-        // Assert
-        failure.Success.Should().BeTrue();
-        successAfter.Success.Should().BeFalse();
-        successAfter.Message.Should().Contain("уже учтена");
-        (await _context.Users.FirstAsync(u => u.Id == user.Id)).Balance.Should().Be(0);
+        await using var checkCtx = _db.CreateContext();
+        (await checkCtx.Accruals.CountAsync(a => a.UserId == userId && a.ActivityId == activityId)).Should().Be(1);
+        (await checkCtx.Users.Where(u => u.Id == userId).Select(u => u.Balance).SingleAsync()).Should().Be(0);
     }
 }

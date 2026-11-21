@@ -11,8 +11,9 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-paremo}
     volumes:
       - db_data:/var/lib/postgresql/data
+    # Порт наружу открываем только при явном указании (для отладки).
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "${POSTGRES_HOST_PORT:-}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-paremo} -d ${POSTGRES_DB:-paremo_quest}"]
       interval: 5s
@@ -29,12 +30,61 @@ services:
       db:
         condition: service_healthy
     environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+
       ConnectionStrings__Quest: Host=db;Port=5432;Database=${POSTGRES_DB:-paremo_quest};Username=${POSTGRES_USER:-paremo};Password=${POSTGRES_PASSWORD:-paremo}
-      ASPNETCORE_ENVIRONMENT: Development
-      VK__AppId: ${VK_APP_ID:-}
-      VK__Secret: ${VK_SECRET:-}
+
+      # VK Mini App (постоянные ключи приложения).
+      VK__AppId: ${VK_APP_ID:?Задайте VK_APP_ID}
+      VK__Secret: ${VK_SECRET:?Задайте VK_SECRET}
+      VK__IsDevelopment: ${VK_IS_DEVELOPMENT:-false}
+      # Только для Development-окружения. В Production должно быть false.
+      VK__AllowUnsignedLaunchParams: ${VK_ALLOW_UNSIGNED_LAUNCH_PARAMS:-false}
+
+      # JWT для игроков Mini App.
+      Jwt__Issuer: ${JWT_ISSUER:-ParemoQuest.Api}
+      Jwt__Audience: ${JWT_AUDIENCE:-ParemoQuest.Players}
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?Задайте JWT_SIGNING_KEY (длинная случайная строка)}
+      Jwt__Lifetime: ${JWT_LIFETIME:-12:00:00}
+
+      # Секреты бота сообщества (Callback API).
+      VkBot__GroupId: ${VKBOT_GROUP_ID:?Задайте VKBOT_GROUP_ID}
+      VkBot__CallbackSecret: ${VKBOT_CALLBACK_SECRET:?Задайте VKBOT_CALLBACK_SECRET}
+      VkBot__ConfirmationCode: ${VKBOT_CONFIRMATION_CODE:?Задайте VKBOT_CONFIRMATION_CODE}
+      VkBot__AccessToken: ${VKBOT_ACCESS_TOKEN:?Задайте VKBOT_ACCESS_TOKEN}
+      VkBot__ApiVersion: ${VKBOT_API_VERSION:-5.199}
+      VkBot__PinHash: ${VKBOT_PIN_HASH:?Задайте VKBOT_PIN_HASH (PasswordHasher-хеш общ. PIN)}
+      VkBot__MiniAppUrl: ${VKBOT_MINIAPP_URL:-http://localhost}
+
+      ReservationExpiration__CheckInterval: ${RESERVATION_EXPIRATION_INTERVAL:-00:01:00}
+    # API не выставляем наружу напрямую: запросы идут через nginx (сервис web).
+    # Для локальной отладки раскомментируйте:
+    # ports:
+    #   - "${API_HOST_PORT:-8080}:8080"
+    healthcheck:
+      # Проверяем доступность TCP-порта (HTTP-зонды вернут 401/404 на публичных
+      # точках, поэтому healthcheck не опирается на HTTP-статус).
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && (echo >&3) && exec 3>&- || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  web:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        # Если хостинг Mini App и API раздельные, задайте абсолютный URL,
+        # например https://api.example.com. По умолчанию пусто => относительные /api/...
+        VITE_API_URL: ${VITE_API_URL:-}
+    container_name: paremo-quest-web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
     ports:
-      - "${API_PORT:-8080}:8080"
+      - "${WEB_PORT:-80}:80"
 
 volumes:
   db_data:

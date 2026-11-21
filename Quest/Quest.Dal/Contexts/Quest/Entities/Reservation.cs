@@ -29,5 +29,14 @@ public class Reservation
 
     public ReservationStatus Status { get; set; } = ReservationStatus.Active;
 
+    /// <summary>Дата брони по Москве (только дата).</summary>
+    public DateOnly MoscowDate { get; set; }
+
+    public DateTime? CancelledAt { get; set; }
+
+    public int? CancelledByUserId { get; set; }
+
+    public string? CancellationReason { get; set; }
+
     public Issuance? Issuance { get; set; }
 }

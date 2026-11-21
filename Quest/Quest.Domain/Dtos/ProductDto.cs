@@ -1,3 +1,5 @@
+using Quest.Contracts.Responses;
+
 namespace Quest.Domain.Dtos;
 
 public sealed record ProductDto(
@@ -7,4 +9,5 @@ public sealed record ProductDto(
     string Sku,
     int ProductTypeId,
     string Category,
-    int RequiredLevel);
+    int RequiredLevel,
+    ProductAvailability Availability);

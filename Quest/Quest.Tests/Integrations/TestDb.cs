@@ -1,29 +1,18 @@
-using Microsoft.EntityFrameworkCore;
-using Quest.Dal.Contexts.Quest;
-using Testcontainers.PostgreSql;
-
 namespace Quest.Tests.Integrations;
 
-/// <summary>Создаёт реальный PostgreSQL-контейнер и возвращает QuestContext с применёнными миграциями.</summary>
+/// <summary>
+/// Точка входа для PostgreSQL-интеграционных тестов.
+/// Реальная реализация — <see cref="PostgreSqlTestDatabase"/> (много context'ов, переопределение строки
+/// подключения через env var <c>TESTS_CONNECTION</c>, применение миграций, поддержка graceful skip).
+/// </summary>
 public static class TestDb
 {
-    public static async Task<(QuestContext Context, PostgreSqlContainer Container)> CreateAsync()
-    {
-        var container = new PostgreSqlBuilder()
-            .WithDatabase("paremo_quest_test")
-            .WithUsername("test")
-            .WithPassword("test")
-            .Build();
+    /// <summary>Ссылка на каноничную переменную окружения строки подключения.</summary>
+    public const string ConnectionEnvVar = PostgreSqlTestDatabase.ConnectionEnvVar;
 
-        await container.StartAsync();
+    /// <summary>Создаёт новый экземпляр harness'а.</summary>
+    public static PostgreSqlTestDatabase Create() => new();
 
-        var options = new DbContextOptionsBuilder<QuestContext>()
-            .UseNpgsql(container.GetConnectionString())
-            .Options;
-
-        var context = new QuestContext(options);
-        await context.Database.MigrateAsync();
-
-        return (context, container);
-    }
+    /// <summary>True, если переменная окружения строки подключения задана.</summary>
+    public static bool IsConnectionConfigured => PostgreSqlTestDatabase.IsConnectionConfigured;
 }

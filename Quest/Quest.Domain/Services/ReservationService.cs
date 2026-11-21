@@ -8,83 +8,80 @@ using Quest.Domain.Exceptions;
 
 namespace Quest.Domain.Services;
 
-public sealed class ReservationService(QuestContext context, IClock clock) : IReservationService
+public sealed class ReservationService(
+    QuestContext context,
+    IClock clock,
+    IAuditService audit) : IReservationService
 {
     private static readonly TimeSpan ReservationTtl = TimeSpan.FromMinutes(15);
 
     public async Task<ReservationDto?> CreateReservationAsync(int userId, int productId, CancellationToken cancellationToken = default)
     {
-        // Один приз за всю выставку.
-        if (await context.Users.AnyAsync(u => u.Id == userId && u.PrizeIssued, cancellationToken))
-        {
-            throw new BusinessRuleException("Вы уже получили подарок.");
-        }
-
-        var user = await context.Users.FirstAsync(u => u.Id == userId, cancellationToken);
         var product = await context.Products
             .Include(p => p.ProductType)
             .FirstOrDefaultAsync(p => p.Id == productId, cancellationToken)
             ?? throw new NotFoundException(nameof(Product), productId);
 
-        if (product.ProductType.RequiredLevel > user.Balance)
-        {
-            throw new BusinessRuleException("Недостаточно баллов для этого подарка.");
-        }
-
-        var today = clock.MoscowToday;
         var now = clock.UtcNow;
+        var today = clock.MoscowToday;
 
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
 
         try
         {
-            var stock = await context.DailyStocks
-                .FirstOrDefaultAsync(d => d.ProductId == productId && d.Date == today, cancellationToken)
-                ?? new DailyStock
-                {
-                    ProductId = productId,
-                    Date = today,
-                    Quota = 0,
-                    Reserved = 0,
-                    Issued = 0
-                };
+            // Блокируем пользователя на время транзакции — сериализуем проверки приза и активной брони.
+            var user = await context.Users
+                .FromSqlInterpolated($"""SELECT * FROM "Users" WHERE "Id" = {userId} FOR UPDATE""")
+                .SingleAsync(cancellationToken);
 
-            // Если квота ещё не задана, резервировать нечего.
-            if (stock.Quota - stock.Reserved - stock.Issued <= 0)
+            if (user.PrizeIssued)
             {
-                await transaction.RollbackAsync(cancellationToken);
-                return new ReservationDto(0, userId, stock.Id, productId, product.Name, string.Empty, default, default, "OutOfStock");
+                await transaction.CommitAsync(cancellationToken);
+                throw new DomainException("Вы уже получили подарок.", "prize_already_issued");
             }
 
-            // Атомарное бронирование: увеличиваем Reserved в той же транзакции с проверкой лимита.
-            stock.Reserved += 1;
-            if (stock.Quota - stock.Reserved - stock.Issued < 0)
+            // Ленивое истечение просроченных активных броней пользователя ДО проверки «уже активна».
+            await ExpireUserReservationsAsync(userId, now, cancellationToken);
+            await context.SaveChangesAsync(cancellationToken);
+
+            if (await context.Reservations.AnyAsync(r => r.UserId == userId && r.Status == ReservationStatus.Active, cancellationToken))
             {
-                stock.Reserved -= 1;
-                await transaction.RollbackAsync(cancellationToken);
-                return new ReservationDto(0, userId, stock.Id, productId, product.Name, string.Empty, default, default, "OutOfStock");
+                await transaction.CommitAsync(cancellationToken);
+                throw new DomainException("У вас уже есть активная бронь.", "active_reservation_exists");
             }
 
-            if (stock.Id == 0)
+            if (product.ProductType.RequiredLevel > user.Balance)
             {
-                context.DailyStocks.Add(stock);
+                await transaction.CommitAsync(cancellationToken);
+                throw new DomainException("Недостаточно баллов для этого подарка.", "insufficient_level");
+            }
+
+            // Атомарное бронирование последней единицы: условный UPDATE на DailyStocks, возвращающий строку.
+            var updated = await context.DailyStocks
+                .FromSqlInterpolated(
+                    $"""UPDATE "DailyStocks" SET "Reserved" = "Reserved" + 1 WHERE "ProductId" = {productId} AND "Date" = {today} AND "Quota" - "Reserved" - "Issued" > 0 RETURNING "Id";""")
+                .Select(d => d.Id)
+                .SingleOrDefaultAsync(cancellationToken);
+
+            if (updated == 0)
+            {
+                // Остатка нет — бронь не создаём (без создания записи DailyStock с нулевой квотой).
+                await transaction.CommitAsync(cancellationToken);
+                return new ReservationDto(0, userId, 0, productId, product.Name, string.Empty, default, default, "OutOfStock");
             }
 
             var reservation = new Reservation
             {
                 UserId = userId,
-                DailyStock = stock,
+                DailyStockId = updated,
                 BookingCode = GenerateBookingCode(),
                 CreatedAt = now,
                 ExpiresAt = now.Add(ReservationTtl),
+                MoscowDate = today,
                 Status = ReservationStatus.Active
             };
 
             context.Reservations.Add(reservation);
-            await context.SaveChangesAsync(cancellationToken);
-
-            // Чтобы перепривязать внешний ключ после SaveChanges.
-            reservation.DailyStockId = stock.Id;
             await context.SaveChangesAsync(cancellationToken);
 
             await transaction.CommitAsync(cancellationToken);
@@ -100,6 +97,117 @@ public sealed class ReservationService(QuestContext context, IClock clock) : IRe
                 reservation.ExpiresAt,
                 reservation.Status.ToString());
         }
+        catch (DomainException)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
+    }
+
+    public async Task<ReservationDto?> GetCurrentForUserAsync(int userId, CancellationToken cancellationToken = default)
+    {
+        var now = clock.UtcNow;
+
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            var user = await context.Users
+                .FromSqlInterpolated($"""SELECT * FROM "Users" WHERE "Id" = {userId} FOR UPDATE""")
+                .SingleAsync(cancellationToken);
+
+            await ExpireUserReservationsAsync(userId, now, cancellationToken);
+            await context.SaveChangesAsync(cancellationToken);
+
+            var current = await context.Reservations
+                .AsNoTracking()
+                .Include(r => r.DailyStock)
+                .ThenInclude(d => d.Product)
+                .FirstOrDefaultAsync(r => r.UserId == userId && r.Status == ReservationStatus.Active, cancellationToken);
+
+            await transaction.CommitAsync(cancellationToken);
+
+            return current is null ? null : ToDto(current);
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
+    }
+
+    public async Task CancelByUserAsync(int userId, CancellationToken cancellationToken = default)
+    {
+        var now = clock.UtcNow;
+
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            var reservation = await context.Reservations
+                .Include(r => r.DailyStock)
+                .FirstOrDefaultAsync(
+                    r => r.UserId == userId && r.Status == ReservationStatus.Active && r.ExpiresAt >= now,
+                    cancellationToken);
+
+            if (reservation is null)
+            {
+                await transaction.CommitAsync(cancellationToken);
+                return;
+            }
+
+            reservation.Status = ReservationStatus.Cancelled;
+            reservation.CancelledAt = now;
+            reservation.CancelledByUserId = userId;
+            if (reservation.DailyStock.Reserved > 0)
+            {
+                reservation.DailyStock.Reserved -= 1;
+            }
+
+            audit.Add(userId, "CancelReservation", nameof(Reservation), reservation.Id, "Active", "Cancelled", "Отмена пользователем");
+
+            await context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
+    }
+
+    public async Task ExpireIfNeededAsync(int reservationId, CancellationToken cancellationToken = default)
+    {
+        var now = clock.UtcNow;
+
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            // Блокируем строку брони и дневной остаток (через бронь) на время транзакции.
+            var reservation = await context.Reservations
+                .Include(r => r.DailyStock)
+                .FirstOrDefaultAsync(r => r.Id == reservationId, cancellationToken);
+
+            if (reservation is null || reservation.Status != ReservationStatus.Active || reservation.ExpiresAt >= now)
+            {
+                // Идемпотентно для уже истёкших/завершённых/несуществующих.
+                await transaction.CommitAsync(cancellationToken);
+                return;
+            }
+
+            if (reservation.DailyStock.Reserved > 0)
+            {
+                reservation.DailyStock.Reserved -= 1; // декремент ровно один раз (строка заблокирована)
+            }
+
+            reservation.Status = ReservationStatus.Expired;
+
+            await context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
         catch
         {
             await transaction.RollbackAsync(cancellationToken);
@@ -110,29 +218,21 @@ public sealed class ReservationService(QuestContext context, IClock clock) : IRe
     public async Task<int> ExpireStaleReservationsAsync(CancellationToken cancellationToken = default)
     {
         var now = clock.UtcNow;
-        var stale = await context.Reservations
+
+        var staleIds = await context.Reservations
+            .AsNoTracking()
             .Where(r => r.Status == ReservationStatus.Active && r.ExpiresAt < now)
+            .OrderBy(r => r.Id)
+            .Take(200)
+            .Select(r => r.Id)
             .ToListAsync(cancellationToken);
 
-        var count = 0;
-        foreach (var reservation in stale)
+        foreach (var id in staleIds)
         {
-            var stock = await context.DailyStocks.FindAsync([reservation.DailyStockId], cancellationToken);
-            if (stock is not null && stock.Reserved > 0)
-            {
-                stock.Reserved -= 1;
-            }
-
-            reservation.Status = ReservationStatus.Expired;
-            count++;
+            await ExpireIfNeededAsync(id, cancellationToken);
         }
 
-        if (count > 0)
-        {
-            await context.SaveChangesAsync(cancellationToken);
-        }
-
-        return count;
+        return staleIds.Count;
     }
 
     public async Task<ReservationDto?> GetActiveByBookingCodeAsync(string bookingCode, CancellationToken cancellationToken = default)
@@ -143,27 +243,43 @@ public sealed class ReservationService(QuestContext context, IClock clock) : IRe
             .ThenInclude(d => d.Product)
             .FirstOrDefaultAsync(r => r.BookingCode == bookingCode, cancellationToken);
 
-        if (reservation is null)
-        {
-            return null;
-        }
-
-        return new ReservationDto(
-            reservation.Id,
-            reservation.UserId,
-            reservation.DailyStockId,
-            reservation.DailyStock.ProductId,
-            reservation.DailyStock.Product.Name,
-            reservation.BookingCode,
-            reservation.CreatedAt,
-            reservation.ExpiresAt,
-            reservation.Status.ToString());
+        return reservation is null ? null : ToDto(reservation);
     }
+
+    private async Task ExpireUserReservationsAsync(int userId, DateTime now, CancellationToken cancellationToken)
+    {
+        // «Ленивое» истечение: просроченные активные брони пользователя + возврат Reserved из дневного остатка.
+        var stale = await context.Reservations
+            .Where(r => r.UserId == userId && r.Status == ReservationStatus.Active && r.ExpiresAt < now)
+            .Include(r => r.DailyStock)
+            .ToListAsync(cancellationToken);
+
+        foreach (var reservation in stale)
+        {
+            reservation.Status = ReservationStatus.Expired;
+            if (reservation.DailyStock.Reserved > 0)
+            {
+                reservation.DailyStock.Reserved -= 1;
+            }
+        }
+    }
+
+    private static ReservationDto ToDto(Reservation r) =>
+        new(
+            r.Id,
+            r.UserId,
+            r.DailyStockId,
+            r.DailyStock.ProductId,
+            r.DailyStock.Product.Name,
+            r.BookingCode,
+            r.CreatedAt,
+            r.ExpiresAt,
+            r.Status.ToString());
 
     private static string GenerateBookingCode()
     {
-        var bytes = new byte[12];
+        var bytes = new byte[24];
         RandomNumberGenerator.Fill(bytes);
-        return Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        return Convert.ToHexString(bytes);
     }
 }

@@ -12,6 +12,7 @@ public class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
         builder.Property(a => a.Id).ValueGeneratedOnAdd();
         builder.Property(a => a.Action).IsRequired().HasMaxLength(100);
         builder.Property(a => a.EntityType).IsRequired().HasMaxLength(100);
+        builder.Property(a => a.MoscowDate).HasColumnType("date");
         builder.HasIndex(a => new { a.EntityType, a.EntityId });
     }
 }

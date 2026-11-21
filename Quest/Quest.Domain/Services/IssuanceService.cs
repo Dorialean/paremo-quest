@@ -3,17 +3,26 @@ using Quest.Common.Abstractions;
 using Quest.Dal.Contexts.Quest;
 using Quest.Dal.Contexts.Quest.Entities;
 using Quest.Domain.Exceptions;
+using Quest.Domain.Security;
 
 namespace Quest.Domain.Services;
 
-public sealed class IssuanceService(QuestContext context, IClock clock) : IIssuanceService
+public sealed class IssuanceService(
+    QuestContext context,
+    IClock clock,
+    IAuditService audit,
+    IBookingQrPayloadBuilder bookingPayload) : IIssuanceService
 {
+    private static readonly int[] CancelAllowedRoles = [RoleIds.IssuanceStaff, RoleIds.Administrator];
+    private static readonly int[] ReverseAllowedRoles = [RoleIds.Administrator];
+
     public async Task<IssueScanOutcome> ScanAsync(int staffUserId, string bookingCode, CancellationToken cancellationToken = default)
     {
+        var code = bookingPayload.Parse(bookingCode) ?? string.Empty;
         var reservation = await context.Reservations
             .Include(r => r.DailyStock)
             .ThenInclude(d => d.Product)
-            .FirstOrDefaultAsync(r => r.BookingCode == bookingCode, cancellationToken);
+            .FirstOrDefaultAsync(r => r.BookingCode == code, cancellationToken);
 
         if (reservation is null)
         {
@@ -22,15 +31,7 @@ public sealed class IssuanceService(QuestContext context, IClock clock) : IIssua
 
         if (reservation.Status != ReservationStatus.Active)
         {
-            var msg = reservation.Status switch
-            {
-                ReservationStatus.Completed => "Подарок уже выдан.",
-                ReservationStatus.Expired => "Бронь истекла.",
-                ReservationStatus.Cancelled => "Бронь отменена.",
-                _ => "Бронь недоступна."
-            };
-
-            return new IssueScanOutcome(false, msg, null, null, null, null);
+            return new IssueScanOutcome(false, StatusMessage(reservation.Status), null, null, null, null);
         }
 
         if (reservation.ExpiresAt < clock.UtcNow)
@@ -44,11 +45,11 @@ public sealed class IssuanceService(QuestContext context, IClock clock) : IIssua
 
     public async Task<IssueConfirmOutcome> ConfirmAsync(int staffUserId, string bookingCode, CancellationToken cancellationToken = default)
     {
+        var code = bookingPayload.Parse(bookingCode) ?? string.Empty;
         var reservation = await context.Reservations
             .Include(r => r.DailyStock)
-            .ThenInclude(d => d.Product)
             .Include(r => r.User)
-            .FirstOrDefaultAsync(r => r.BookingCode == bookingCode, cancellationToken);
+            .FirstOrDefaultAsync(r => r.BookingCode == code, cancellationToken);
 
         if (reservation is null)
         {
@@ -57,43 +58,93 @@ public sealed class IssuanceService(QuestContext context, IClock clock) : IIssua
 
         if (reservation.Status != ReservationStatus.Active)
         {
-            return new IssueConfirmOutcome(false, "Бронь уже обработана.", null, null);
+            return new IssueConfirmOutcome(false, StatusMessage(reservation.Status), reservation.DailyStock.ProductId, reservation.DailyStock.Product.Name);
         }
 
-        if (reservation.ExpiresAt < clock.UtcNow)
-        {
-            return new IssueConfirmOutcome(false, "Бронь истекла.", null, null);
-        }
-
+        var now = clock.UtcNow;
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
 
         try
         {
-            reservation.Status = ReservationStatus.Completed;
+            // Захватываем строковую блокировку резервации, чтобы два параллельных ConfirmAsync
+            // сериализовались на одной строке: второй дождётся коммита первого и увидит Completed,
+            // вернув определённый бизнес-результат вместо нарушения уникальности (дубля выдачи).
+            await context.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT 1 FROM \"Reservations\" WHERE \"Id\" = {reservation.Id} FOR UPDATE",
+                cancellationToken);
+
+            // Сбрасываем change-tracker, чтобы перечитать свежее состояние строки после захвата
+            // блокировки (иначе вернулись бы устаревшие tracked-данные `Active` из первого запроса).
+            context.ChangeTracker.Clear();
+
+            // Повторно блокируем резервацию и проверяем внутри транзакции.
+            var locked = await context.Reservations
+                .Include(r => r.DailyStock)
+                .Include(r => r.User)
+                .FirstOrDefaultAsync(r => r.Id == reservation.Id, cancellationToken);
+
+            if (locked is null || locked.Status != ReservationStatus.Active)
+            {
+                await transaction.CommitAsync(cancellationToken);
+                return new IssueConfirmOutcome(false, "Бронь уже обработана.", reservation?.DailyStock?.ProductId, reservation?.DailyStock?.Product?.Name);
+            }
+
+            if (locked.ExpiresAt < now)
+            {
+                // Истекла — ставим Expired и возвращаем единицу, без выдачи.
+                locked.Status = ReservationStatus.Expired;
+                if (locked.DailyStock.Reserved > 0)
+                {
+                    locked.DailyStock.Reserved -= 1;
+                }
+
+                await context.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+                return new IssueConfirmOutcome(false, "Бронь истекла.", locked.DailyStock.ProductId, locked.DailyStock.Product.Name);
+            }
+
+            var alreadyIssued = await context.Issuances
+                .AnyAsync(i => i.UserId == locked.UserId && i.Status == IssuanceStatus.Issued, cancellationToken);
+            if (alreadyIssued)
+            {
+                await transaction.CommitAsync(cancellationToken);
+                throw new DomainException("Пользователь уже получил приз.", "reservation_already_processed");
+            }
 
             var issuance = new Issuance
             {
-                ReservationId = reservation.Id,
-                UserId = reservation.UserId,
-                ProductId = reservation.DailyStock.ProductId,
+                ReservationId = locked.Id,
+                UserId = locked.UserId,
+                ProductId = locked.DailyStock.ProductId,
                 ConfirmedBy = staffUserId,
-                IssuedAt = clock.UtcNow
+                IssuedAt = now,
+                MoscowDate = clock.MoscowToday,
+                Status = IssuanceStatus.Issued
             };
 
             context.Issuances.Add(issuance);
 
-            var stock = reservation.DailyStock;
-            // Зарезервированный экземпляр переходит в «выдано».
-            stock.Reserved -= 1;
-            stock.Issued += 1;
+            var stock = locked.DailyStock;
+            if (stock.Reserved > 0)
+            {
+                stock.Reserved -= 1;
+            }
 
-            // Помечаем пользователя как получившего приз — повторный обмен блокируется.
-            reservation.User.PrizeIssued = true;
+            stock.Issued += 1;
+            locked.Status = ReservationStatus.Completed;
+            locked.User.PrizeIssued = true;
+
+            audit.Add(staffUserId, "ConfirmIssuance", nameof(Issuance), issuance.Id, "Issued", "Issued", null);
 
             await context.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
-            return new IssueConfirmOutcome(true, "Выдано.", reservation.DailyStock.ProductId, reservation.DailyStock.Product.Name);
+            return new IssueConfirmOutcome(true, "Выдано.", locked.DailyStock.ProductId, locked.DailyStock.Product.Name);
+        }
+        catch (DomainException)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
         }
         catch
         {
@@ -102,40 +153,64 @@ public sealed class IssuanceService(QuestContext context, IClock clock) : IIssua
         }
     }
 
-    public async Task ConfirmCancelAsync(int staffUserId, string bookingCode, string reason, CancellationToken cancellationToken = default)
+    public async Task CancelActiveReservationAsync(int staffUserId, string bookingCode, string reason, CancellationToken cancellationToken = default)
     {
+        var code = bookingPayload.Parse(bookingCode) ?? string.Empty;
         var reservation = await context.Reservations
             .Include(r => r.DailyStock)
-            .FirstOrDefaultAsync(r => r.BookingCode == bookingCode, cancellationToken)
+            .FirstOrDefaultAsync(r => r.BookingCode == code, cancellationToken)
             ?? throw new NotFoundException(nameof(Reservation), bookingCode);
 
         if (reservation.Status != ReservationStatus.Active)
         {
-            throw new BusinessRuleException("Бронь уже обработана.");
+            throw new DomainException("Бронь уже обработана.", "reservation_already_processed");
         }
 
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            throw new DomainException("Не указана причина отмены.", "forbidden");
+        }
+
+        var now = clock.UtcNow;
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
 
         try
         {
-            reservation.Status = ReservationStatus.Cancelled;
-            if (reservation.DailyStock.Reserved > 0)
+            var locked = await context.Reservations
+                .Include(r => r.DailyStock)
+                .Include(r => r.Issuance)
+                .FirstOrDefaultAsync(r => r.Id == reservation.Id, cancellationToken);
+
+            if (locked is null || locked.Status != ReservationStatus.Active)
             {
-                reservation.DailyStock.Reserved -= 1;
+                await transaction.CommitAsync(cancellationToken);
+                throw new DomainException("Бронь уже обработана.", "reservation_already_processed");
             }
 
-            var log = new AuditLog
+            if (locked.Issuance is not null)
             {
-                ActorUserId = staffUserId,
-                Action = "CancelIssuance",
-                EntityType = nameof(Reservation),
-                EntityId = reservation.Id,
-                Reason = reason
-            };
+                await transaction.CommitAsync(cancellationToken);
+                throw new DomainException("Выдача уже оформлена — отмена невозможна.", "reservation_already_processed");
+            }
 
-            context.AuditLogs.Add(log);
+            locked.Status = ReservationStatus.Cancelled;
+            locked.CancelledAt = now;
+            locked.CancelledByUserId = staffUserId;
+            locked.CancellationReason = reason;
+            if (locked.DailyStock.Reserved > 0)
+            {
+                locked.DailyStock.Reserved -= 1;
+            }
+
+            audit.Add(staffUserId, "CancelActiveReservation", nameof(Reservation), locked.Id, "Active", "Cancelled", reason);
+
             await context.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
+        }
+        catch (DomainException)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
         }
         catch
         {
@@ -143,4 +218,83 @@ public sealed class IssuanceService(QuestContext context, IClock clock) : IIssua
             throw;
         }
     }
+
+    public async Task ReverseIssuanceAsync(int administratorUserId, int issuanceId, string reason, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            throw new DomainException("Не указана причина реверса.", "forbidden");
+        }
+
+        var now = clock.UtcNow;
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+
+        try
+        {
+            var issuance = await context.Issuances
+                .Include(i => i.Reservation)
+                .ThenInclude(r => r.DailyStock)
+                .Include(i => i.User)
+                .FirstOrDefaultAsync(i => i.Id == issuanceId, cancellationToken)
+                ?? throw new NotFoundException(nameof(Issuance), issuanceId);
+
+            if (issuance.Status != IssuanceStatus.Issued)
+            {
+                await transaction.CommitAsync(cancellationToken);
+                throw new DomainException("Выдача уже обработана (реверс невозможен).", "reservation_already_processed");
+            }
+
+            issuance.Status = IssuanceStatus.Reversed;
+            issuance.ReversedAt = now;
+            issuance.ReversedBy = administratorUserId;
+            issuance.ReversalReason = reason;
+
+            var stock = issuance.Reservation.DailyStock;
+            if (stock.Issued > 0)
+            {
+                stock.Issued -= 1;
+            }
+
+            var res = issuance.Reservation;
+            res.Status = ReservationStatus.Cancelled;
+            res.CancelledAt = now;
+            res.CancelledByUserId = administratorUserId;
+            res.CancellationReason = reason;
+            if (res.DailyStock.Reserved > 0)
+            {
+                res.DailyStock.Reserved -= 1; // освобождаем остаток, если ещё зарезервирован
+            }
+
+            var user = issuance.User;
+            var hasOtherActiveIssuance = await context.Issuances
+                .AnyAsync(i => i.UserId == user.Id && i.Id != issuance.Id && i.Status == IssuanceStatus.Issued, cancellationToken);
+            if (!hasOtherActiveIssuance)
+            {
+                user.PrizeIssued = false;
+            }
+
+            audit.Add(administratorUserId, "ReverseIssuance", nameof(Issuance), issuance.Id, $"{issuance.Status}|Issued", "Reversed", reason);
+
+            await context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch (DomainException)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
+    }
+
+    private static string StatusMessage(ReservationStatus status) => status switch
+    {
+        ReservationStatus.Completed => "Подарок уже выдан.",
+        ReservationStatus.Expired => "Бронь истекла.",
+        ReservationStatus.Cancelled => "Бронь отменена.",
+        _ => "Бронь недоступна."
+    };
 }

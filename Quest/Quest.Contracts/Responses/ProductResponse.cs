@@ -1,5 +1,15 @@
 namespace Quest.Contracts.Responses;
 
+public enum ProductAvailability
+{
+    Available,
+    InsufficientPoints,
+    OutOfStock,
+    ActiveReservationExists,
+    PrizeAlreadyIssued,
+    Disabled
+}
+
 public sealed record ProductResponse(
     int Id,
     string Name,
@@ -7,4 +17,4 @@ public sealed record ProductResponse(
     string Sku,
     string Category,
     int RequiredLevel,
-    bool IsAvailable);
+    ProductAvailability Availability);

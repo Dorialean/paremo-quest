@@ -1,29 +1,22 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Quest.Api.Mappers;
-using Quest.Common.Abstractions;
+using Quest.Api.Security;
 using Quest.Contracts.Responses;
 using Quest.Domain.Services;
 
 namespace Quest.Api.Controllers;
 
 [ApiController]
-public sealed class ProductsController(IProductService productService, IStockService stockService, IClock clock) : ControllerBase
+[Authorize(Policy = AuthPolicies.Player)]
+public sealed class ProductsController(IProductService productService, ICurrentUser currentUser) : ControllerBase
 {
     [HttpGet(ApiEndpoints.Products.GetAll)]
     [ProducesResponseType<IReadOnlyList<ProductResponse>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
     {
-        var userId = 0; // TODO: берём из CurrentUser.
-        var products = await productService.GetAvailableForUserAsync(userId, cancellationToken);
-
-        var today = clock.MoscowToday;
-        var result = new List<ProductResponse>(products.Count);
-        foreach (var p in products)
-        {
-            var available = await stockService.HasAvailabilityAsync(p.Id, today, cancellationToken);
-            result.Add(p.ToResponse(available));
-        }
-
+        var products = await productService.GetCatalogAsync(currentUser.UserId, cancellationToken);
+        var result = products.Select(p => p.ToResponse()).ToList();
         return Ok(result);
     }
 }

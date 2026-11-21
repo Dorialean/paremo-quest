@@ -11,12 +11,14 @@ public class ActivityTypeConfiguration : IEntityTypeConfiguration<ActivityType>
         builder.HasKey(a => a.Id);
         builder.Property(a => a.Id).ValueGeneratedOnAdd();
         builder.Property(a => a.Name).IsRequired().HasMaxLength(50);
+        builder.Property(a => a.Code).IsRequired().HasMaxLength(50);
         builder.HasIndex(a => a.Name).IsUnique();
+        builder.HasIndex(a => a.Code).IsUnique();
         builder.HasData(
-            new ActivityType { Id = 1, Name = "Single" },
-            new ActivityType { Id = 2, Name = "Hvatayka" },
-            new ActivityType { Id = 3, Name = "Purchase", MaxTotalPoints = 8 },
-            new ActivityType { Id = 4, Name = "Photo" }
+            new ActivityType { Id = 1, Name = "Single", Code = "single" },
+            new ActivityType { Id = 2, Name = "Hvatayka", Code = "claw" },
+            new ActivityType { Id = 3, Name = "Purchase", Code = "purchase", MaxTotalPoints = 8 },
+            new ActivityType { Id = 4, Name = "Photo", Code = "photo" }
         );
     }
 }

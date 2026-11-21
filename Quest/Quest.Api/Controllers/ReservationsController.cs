@@ -1,5 +1,7 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Quest.Api.Mappers;
+using Quest.Api.Security;
 using Quest.Contracts.Requests;
 using Quest.Contracts.Responses;
 using Quest.Domain.Services;
@@ -7,7 +9,8 @@ using Quest.Domain.Services;
 namespace Quest.Api.Controllers;
 
 [ApiController]
-public sealed class ReservationsController(IReservationService reservationService, IUserService userService) : ControllerBase
+[Authorize(Policy = AuthPolicies.Player)]
+public sealed class ReservationsController(IReservationService reservationService, ICurrentUser currentUser) : ControllerBase
 {
     [HttpPost(ApiEndpoints.Reservations.Create)]
     [ProducesResponseType<ReservationResponse>(StatusCodes.Status200OK)]
@@ -16,7 +19,7 @@ public sealed class ReservationsController(IReservationService reservationServic
         [FromBody] CreateReservationRequest request,
         CancellationToken cancellationToken)
     {
-        var userId = await CurrentUserIdAsync(cancellationToken);
+        var userId = currentUser.UserId;
         var reservation = await reservationService.CreateReservationAsync(userId, request.ProductId, cancellationToken);
 
         if (reservation is null || string.IsNullOrEmpty(reservation.BookingCode))
@@ -29,16 +32,17 @@ public sealed class ReservationsController(IReservationService reservationServic
 
     [HttpGet(ApiEndpoints.Reservations.Mine)]
     [ProducesResponseType<ReservationResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Mine(CancellationToken cancellationToken)
     {
-        // TODO: полная реализация — по текущему пользователю. Заглушка.
-        return Ok();
-    }
+        var userId = currentUser.UserId;
+        var reservation = await reservationService.GetCurrentForUserAsync(userId, cancellationToken);
 
-    private async Task<int> CurrentUserIdAsync(CancellationToken cancellationToken)
-    {
-        // TODO: заменить на получение из CurrentUser после настройки авторизации.
-        var (user, _) = await userService.GetOrCreateAsync(0, cancellationToken);
-        return user.Id;
+        if (reservation is null)
+        {
+            return NoContent();
+        }
+
+        return Ok(reservation.ToResponse());
     }
 }

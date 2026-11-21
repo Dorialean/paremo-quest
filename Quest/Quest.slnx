@@ -5,4 +5,5 @@
   <Project Path="Quest.Dal/Quest.Dal.csproj" />
   <Project Path="Quest.Domain/Quest.Domain.csproj" />
   <Project Path="Quest.Tests/Quest.Tests.csproj" />
+  <Project Path="Quest.VkBot/Quest.VkBot.csproj" />
 </Solution>

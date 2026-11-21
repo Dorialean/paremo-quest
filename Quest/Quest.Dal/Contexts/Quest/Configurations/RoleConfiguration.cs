@@ -11,6 +11,11 @@ public class RoleConfiguration : IEntityTypeConfiguration<Role>
         builder.HasKey(r => r.Id);
         builder.Property(r => r.Id)
             .ValueGeneratedOnAdd();
+        builder.Property(r => r.Name)
+            .IsRequired()
+            .HasMaxLength(100);
+        builder.HasIndex(r => r.Name)
+            .IsUnique();
         builder.HasData(Seed());
     }
 
