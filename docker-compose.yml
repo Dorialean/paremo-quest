@@ -21,6 +21,11 @@ services:
       retries: 5
 
   api:
+    # Имя образа для Docker Hub: <DOCKERHUB_USERNAME>/paremo-quest-api:<IMAGE_TAG>.
+    # В CDC workflow образ собирается и пушится в Docker Hub, а здесь тянется
+    # через docker compose pull. Для локальной разработки задайте
+    # BUILD_LOCAL=1 — тогда используется build из Dockerfile (см. docker-compose.override.yml).
+    image: ${DOCKERHUB_USERNAME:-local}/paremo-quest-api:${IMAGE_TAG:-develop}
     build:
       context: ./Quest
       dockerfile: Quest.Api/Dockerfile
@@ -71,6 +76,8 @@ services:
       start_period: 30s
 
   web:
+    # Имя образа для Docker Hub: <DOCKERHUB_USERNAME>/paremo-quest-web:<IMAGE_TAG>.
+    image: ${DOCKERHUB_USERNAME:-local}/paremo-quest-web:${IMAGE_TAG:-develop}
     build:
       context: .
       dockerfile: frontend/Dockerfile

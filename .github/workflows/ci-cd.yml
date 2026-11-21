@@ -1,0 +1,117 @@
+name: CI / CD
+
+# CI: сборка и тесты на каждое изменение в develop/main и PR.
+# CD: сборка + публикация образов в Docker Hub и деплой на сервер по SSH
+#     при пуше в develop/main.
+#
+# Необходимые GitHub Secrets:
+#   DOCKERHUB_USERNAME  — имя аккаунта Docker Hub
+#   DOCKERHUB_TOKEN     — access token Docker Hub (с правами Read/Write)
+#   SERVER_HOST         — IP/домен сервера
+#   SERVER_USER         — пользователь SSH
+#   SERVER_SSH_KEY      — приватный SSH-ключ (в PEM) для доступа к серверу
+#   SERVER_PATH         — путь к папке репозитория на сервере (по умолчанию ~/paremo-quest)
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+    branches: [develop, main]
+
+env:
+  IMAGE_TAG: ${{ github.ref_name == 'main' && 'latest' || github.sha }}
+
+jobs:
+  # --- CI: сборка .NET + юниты ---
+  build-dotnet:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore & build
+        run: dotnet build Quest/Quest.slnx -c Release
+      - name: Test (unit only; integration requires Postgres via TESTS_CONNECTION)
+        run: dotnet test Quest/Quest.slnx -c Release --no-build
+        continue-on-error: false
+
+  # --- CI: сборка фронтенда ---
+  build-frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install
+        run: npm ci
+        working-directory: frontend
+      - name: Type-check
+        run: npm run typecheck
+        working-directory: frontend
+      - name: Build
+        run: npm run build
+        working-directory: frontend
+
+  # --- CD: Docker Hub + деплой по SSH (только push, не PR) ---
+  build-push-deploy:
+    if: github.event_name == 'push'
+    needs: [build-dotnet, build-frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # --- API image (контекст ./Quest) ---
+      - name: Build & push api
+        uses: docker/build-push-action@v6
+        with:
+          context: ./Quest
+          file: ./Quest/Quest.Api/Dockerfile
+          push: true
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/paremo-quest-api:${{ env.IMAGE_TAG }}
+            ${{ secrets.DOCKERHUB_USERNAME }}/paremo-quest-api:develop
+
+      # --- Web image (context root, VITE_API_URL=relative => /api via nginx) ---
+      - name: Build & push web
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./frontend/Dockerfile
+          push: true
+          build-args: |
+            VITE_API_URL=
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/paremo-quest-web:${{ env.IMAGE_TAG }}
+            ${{ secrets.DOCKERHUB_USERNAME }}/paremo-quest-web:develop
+
+      # --- Деплой по SSH на боевой сервер ---
+      - name: Deploy over SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          script: |
+            set -e
+            cd "${SERVER_PATH:-$HOME/paremo-quest}"
+            git fetch origin
+            git checkout ${GITHUB_REF_NAME}
+            git pull --ff-only origin ${GITHUB_REF_NAME}
+            export DOCKERHUB_USERNAME=${{ secrets.DOCKERHUB_USERNAME }}
+            export IMAGE_TAG=${{ env.IMAGE_TAG }}
+            docker compose pull api web
+            docker compose up -d --no-deps api web
+            docker image prune -f

@@ -1,0 +1,22 @@
+# Локальная разработка: собирает образы из Dockerfile без обращения к Docker Hub.
+# Использование:
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
+#
+# Заменяет внешние image (dockerhub/...:tag) на локальную сборку из исходников,
+# сохраняя имя сервиса и все переменные окружения из базового docker-compose.yml.
+
+services:
+  api:
+    build:
+      context: ./Quest
+      dockerfile: Quest.Api/Dockerfile
+    image: paremo-quest-api:local
+
+  web:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        # В локальной разработке API доступен через тот же nginx по относительным /api/...
+        VITE_API_URL: ${VITE_API_URL:-}
+    image: paremo-quest-web:local
