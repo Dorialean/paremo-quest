@@ -1,6 +1,7 @@
 using System.Text;
 using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Quest.Api.Infrastructure;
@@ -110,13 +111,33 @@ app.UseExceptionHandler(builder =>
     builder.Run(ApiExceptionHandler.HandleAsync);
 });
 
+// За nginx (reverse proxy) приложение получает X-Forwarded-Proto/Host/For.
+// Без этого UseHttpsRedirection и генерация абсолютных URL работают некорректно.
+app.UseForwardedHeaders(new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor
+        | ForwardedHeaders.XForwardedProto
+        | ForwardedHeaders.XForwardedHost,
+    // nginx работает в docker-сети, его адрес заранее неизвестен: очищаем
+    // KnownIPNetworks/KnownProxies, чтобы доверять заголовкам от прокси в сети контейнера.
+    KnownIPNetworks = { },
+    KnownProxies = { }
+});
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
 
-app.UseHttpsRedirection();
+// Health-эндпоинт для docker healthcheck (см. docker-compose.yml).
+// Отдаёт 200, если приложение запустилось и доступно по HTTP.
+app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+
+// Редирект на HTTPS, кроме /health (docker healthcheck ходит по http на 8080).
+app.UseWhen(
+    ctx => !ctx.Request.Path.StartsWithSegments("/health"),
+    branch => branch.UseHttpsRedirection());
 
 app.UseAuthentication();
 app.UseAuthorization();
