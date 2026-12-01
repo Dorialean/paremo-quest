@@ -90,8 +90,18 @@ services:
     depends_on:
       api:
         condition: service_healthy
+    environment:
+      # Домен для server_name в шаблоне nginx (envsubst при старте контейнера).
+      # Для локальной отладки можно оставить localhost.
+      WEB_DOMAIN: ${WEB_DOMAIN:-localhost}
+    volumes:
+      # ACME HTTP-01 challenge: сюда certbot (на хосте) кладёт токены, nginx отдаёт их.
+      - ./certbot/www:/var/www/certbot
+      # Сертификаты Let's Encrypt (read-only): 15-setup-tls.sh делает на них симлинки.
+      - /etc/letsencrypt:/etc/letsencrypt:ro
     ports:
       - "${WEB_PORT:-80}:80"
+      - "${WEB_TLS_PORT:-443}:443"
 
 volumes:
   db_data:

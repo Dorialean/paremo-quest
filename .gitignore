@@ -40,6 +40,17 @@ desktop.ini
 # --- Docker ---
 *.dockerenv
 
+# --- Секреты ---
+# Реальные переменные окружения (ключи VK, JWT, PIN и т.п.) не должны попадать в git.
+# Шаблон для версионирования — .env.example.
+.env
+.env.*
+!.env.example
+
+# --- TLS / Let's Encrypt ---
+# ACME webroot и прочие артефакты certbot не версионируются.
+certbot/
+
 # --- Misc ---
 *.tmp
 *.swp

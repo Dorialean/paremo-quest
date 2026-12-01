@@ -23,10 +23,19 @@ RUN npm run build
 
 # --- Этап раздачи статики ---
 FROM nginx:1.27-alpine
-# Конфигурация nginx (раздача статики + прокси /api на контейнер api).
-COPY nginx/default.conf /etc/nginx/conf.d/default.conf
+# openssl нужен скрипту 15-setup-tls.sh (генерация self-signed заглушки локально).
+RUN apk add --no-cache openssl
+# Шаблон конфигурации: nginx-entrypoint подставит ${WEB_DOMAIN} (envsubst) и
+# положит результат в /etc/nginx/conf.d/default.conf.
+COPY nginx/templates/default.conf.template /etc/nginx/templates/default.conf.template
+# Общие location-правила (подключаются include'ом из шаблона).
+COPY nginx/app-locations.conf /etc/nginx/app-locations.conf
+# Скрипт подготовки TLS-сертификатов (запускается из docker-entrypoint.d до nginx).
+COPY nginx/15-setup-tls.sh /docker-entrypoint.d/15-setup-tls.sh
+RUN chmod +x /docker-entrypoint.d/15-setup-tls.sh
 # Готовый бандл Mini App.
 COPY --from=build /app/dist /usr/share/nginx/html
 
 EXPOSE 80
+EXPOSE 443
 CMD ["nginx", "-g", "daemon off;"]

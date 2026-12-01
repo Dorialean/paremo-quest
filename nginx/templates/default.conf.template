@@ -1,0 +1,64 @@
+# =============================================================================
+# ParemoQuest VK Mini App: шаблон конфигурации nginx.
+#
+# Этот файл НЕ копируется в conf.d напрямую: при старте контейнера официальный
+# образ nginx запускает docker-entrypoint.d/20-envsubst-on-templates.sh и
+# подставляет в ${WEB_DOMAIN} значение переменной окружения (см. docker-compose.yml).
+#
+# Порты:
+#   - 80  — ACME HTTP-01 challenge (Let's Encrypt) + приложение (для локальной
+#           отладки по http://<ip или localhost>);
+#   - 443 — приложение по HTTPS (VK Mini App и Callback API требуют TLS).
+#
+# Сертификаты ожидаются в /etc/nginx/certs (см. 15-setup-tls.sh):
+#   - если в /etc/letsencrypt/live/${WEB_DOMAIN} есть реальный сертификат,
+#     скрипт делает на него симлинк;
+#   - иначе генерируется self-signed заглушка, чтобы nginx стартовал (локально).
+# =============================================================================
+
+# --- HTTP: ACME challenge + приложение (локальная отладка) ---
+server {
+    listen 80;
+    server_name ${WEB_DOMAIN};
+
+    client_max_body_size 25m;
+
+    gzip on;
+    gzip_types text/plain text/css application/json application/javascript image/svg+xml;
+    gzip_min_length 1024;
+
+    # ACME HTTP-01 challenge (Let's Encrypt). Webroot смонтирован в /var/www/certbot.
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    include /etc/nginx/app-locations.conf;
+}
+
+# --- HTTPS: основная точка входа для VK ---
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name ${WEB_DOMAIN};
+
+    ssl_certificate     /etc/nginx/certs/fullchain.pem;
+    ssl_certificate_key /etc/nginx/certs/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_ciphers         HIGH:!aNULL:!MD5;
+    ssl_session_cache   shared:SSL:10m;
+    ssl_session_timeout 1d;
+
+    client_max_body_size 25m;
+
+    gzip on;
+    gzip_types text/plain text/css application/json application/javascript image/svg+xml;
+    gzip_min_length 1024;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    include /etc/nginx/app-locations.conf;
+}
