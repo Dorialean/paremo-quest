@@ -1,6 +1,6 @@
 namespace Quest.Domain.Services;
 
-public sealed record IssueScanOutcome(bool Valid, string Message, int? ProductId, string? ProductName, string? PhotoUrl, DateTime? ExpiresAt);
+public sealed record IssueScanOutcome(bool Valid, string Message, int? ProductId, string? ProductName, string? PhotoUrl, DateTime? ExpiresAt, string? BookingCode = null);
 
 public interface IIssuanceService
 {

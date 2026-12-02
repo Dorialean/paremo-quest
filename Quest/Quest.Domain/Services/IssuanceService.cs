@@ -40,7 +40,7 @@ public sealed class IssuanceService(
         }
 
         var product = reservation.DailyStock.Product;
-        return new IssueScanOutcome(true, "Готов к выдаче", product.Id, product.Name, product.PhotoUrl, reservation.ExpiresAt);
+        return new IssueScanOutcome(true, "Готов к выдаче", product.Id, product.Name, product.PhotoUrl, reservation.ExpiresAt, reservation.BookingCode);
     }
 
     public async Task<IssueConfirmOutcome> ConfirmAsync(int staffUserId, string bookingCode, CancellationToken cancellationToken = default)

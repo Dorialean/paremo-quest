@@ -872,7 +872,9 @@ public sealed class BotUpdateHandler(
         {
             var expiresText = outcome.ExpiresAt is { } at ? ToMoscowTime(at).ToString("HH:mm") : "—";
             var message = $"{outcome.ProductName}\nБронь действует до: {expiresText}";
-            await messages.SendTextAsync(vkUserId, message, BotKeyboards.IssueActions(outcome.ProductId?.ToString() ?? code), ct);
+            // В кнопки передаём настоящий код брони (а не ProductId), иначе подтверждение выдачи
+            // не найдёт резервацию по BookingCode.
+            await messages.SendTextAsync(vkUserId, message, BotKeyboards.IssueActions(outcome.BookingCode ?? code), ct);
         }
         else
         {
