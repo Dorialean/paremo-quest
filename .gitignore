@@ -51,6 +51,12 @@ desktop.ini
 # ACME webroot и прочие артефакты certbot не версионируются.
 certbot/
 
+# --- Печатные QR-коды активностей ---
+# PNG-карточки и манифест — артефакты для печати, а не исходники приложения.
+# Генерируются локально скриптом scripts/generate-activity-qrs.py (тоже не в git).
+qrs/
+scripts/generate-activity-qrs.py
+
 # --- Misc ---
 *.tmp
 *.swp
