@@ -1,86 +1,95 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Banner, Cell, Group, SimpleCell } from '@vkontakte/vkui';
-import { getMe } from '../../api/players';
-import type { ApiError, PlayerResponse } from '../../api/types';
+import { useEffect } from 'react';
+import { Button, Group, Placeholder } from '@vkontakte/vkui';
+import { Icon24HistoryBackwardOutline, Icon24StarsOutline } from '@vkontakte/icons';
 import { formatDateTime, pluralPoints } from '../../shared/format';
-import { ErrorPlaceholder } from '../../components/ErrorPlaceholder';
-import { LoadingPlaceholder } from '../../components/LoadingPlaceholder';
+import { apiErrorText } from '../../shared/statusText';
+import { usePlayer } from '../player/PlayerProvider';
+import { useScan } from '../activity-scan/ScanProvider';
+import { HeroBalance } from './HeroBalance';
+import { ScanOverlay } from '../activity-scan/ScanOverlay';
 
-type LoadState = 'loading' | 'ready' | 'error';
-
+/**
+ * Главный экран «Задания»: Hero-блок с балансом, результат последнего скана
+ * и история начислений карточками.
+ */
 export function DashboardPanel() {
-    const [state, setState] = useState<LoadState>('loading');
-    const [player, setPlayer] = useState<PlayerResponse | null>(null);
-    const [error, setError] = useState<ApiError | null>(null);
-    const abortRef = useRef<AbortController | null>(null);
+    const { state, player, error, reload } = usePlayer();
+    const { phase, result } = useScan();
 
-    const load = useCallback(async () => {
-        abortRef.current?.abort();
-        const controller = new AbortController();
-        abortRef.current = controller;
-
-        setState('loading');
-        setError(null);
-
-        try {
-            const data = await getMe(controller.signal);
-            setPlayer(data);
-            setState('ready');
-        } catch (err) {
-            if (err instanceof DOMException && err.name === 'AbortError') {
-                return;
-            }
-            setError(err as ApiError);
-            setState('error');
-        }
-    }, []);
-
+    // После успешного сканирования обновляем баланс/историю.
     useEffect(() => {
-        void load();
-        return () => abortRef.current?.abort();
-    }, [load]);
+        if (phase === 'done' && result?.success) {
+            reload();
+        }
+    }, [phase, result, reload]);
 
-    if (state === 'loading') {
-        return <LoadingPlaceholder text="Загружаем профиль…" />;
-    }
+    const accruals = player?.accruals ?? [];
 
     if (state === 'error') {
-        return <ErrorPlaceholder error={error} onRetry={load} />;
+        return (
+            <Group>
+                <HeroBalance />
+                <Placeholder
+                    header="Не удалось загрузить профиль"
+                    action={
+                        <Button size="l" onClick={reload}>
+                            Повторить
+                        </Button>
+                    }
+                >
+                    {apiErrorText(error)}
+                </Placeholder>
+            </Group>
+        );
     }
-
-    if (!player) {
-        return null;
-    }
-
-    const balance = player.balance;
-    const hasPrize = player.prizeIssued;
-    const accruals = player.accruals ?? [];
 
     return (
-        <>
-            <Group header="Баланс">
-                <Banner
-                    mode="tint"
-                    header={`${balance} ${pluralPoints(balance)}`}
-                    subheader={hasPrize ? 'Приз уже получен 🎁' : 'Накопите баллы и обменяйте на подарки в магазине'}
-                />
-            </Group>
+        <Group className="pq-clean">
+            <HeroBalance />
+            <ScanOverlay />
 
-            <Group header="История начислений">
-                {accruals.length === 0 ? (
-                    <SimpleCell multiline>Пока нет начислений. Сканируйте QR-коды заданий!</SimpleCell>
-                ) : (
-                    accruals.map((item) => (
-                        <Cell
-                            key={item.activityId}
-                            subtitle={`${formatDateTime(item.createdAt)} · ${item.activityName}`}
-                            after={`+${item.points} ${pluralPoints(item.points)}`}
-                        >
-                            {item.activityName}
-                        </Cell>
-                    ))
-                )}
-            </Group>
-        </>
+            <div style={{ marginTop: 20, marginBottom: 8, fontWeight: 600, fontSize: 17 }}>
+                История начислений
+            </div>
+
+            {state === 'loading' ? (
+                <>
+                    <div className="pq-skeleton pq-skeleton--card" />
+                    <div className="pq-skeleton pq-skeleton--card" />
+                    <div className="pq-skeleton pq-skeleton--card" />
+                </>
+            ) : accruals.length === 0 ? (
+                <div className="pq-card">
+                    <div className="pq-card__row">
+                        <div className="pq-card__icon">
+                            <Icon24HistoryBackwardOutline />
+                        </div>
+                        <div className="pq-card__body">
+                            <div className="pq-card__title">Пока пусто</div>
+                            <div className="pq-card__desc">
+                                Сканируйте QR-коды на зонах, чтобы получать баллы.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            ) : (
+                accruals.map((item, index) => (
+                    <div className="pq-card" key={`${item.activityId}-${item.createdAt}-${index}`}>
+                        <div className="pq-card__row">
+                            <div className="pq-card__icon">
+                                <Icon24StarsOutline />
+                            </div>
+                            <div className="pq-card__body">
+                                <div className="pq-card__title">{item.activityName}</div>
+                                <div className="pq-card__desc">{formatDateTime(item.createdAt)}</div>
+                            </div>
+                            <div className="pq-badge pq-badge--done">
+                                +{item.points} {pluralPoints(item.points)}
+                            </div>
+                        </div>
+                    </div>
+                ))
+            )}
+        </Group>
     );
 }
