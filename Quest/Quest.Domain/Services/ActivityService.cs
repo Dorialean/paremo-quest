@@ -42,6 +42,7 @@ public sealed class ActivityService(QuestContext context) : IActivityService
             {
                 a.Id,
                 a.Name,
+                a.Description,
                 ZoneName = a.Zone.Name,
                 a.Points,
                 TypeCode = a.ActivityType.Code,
@@ -66,6 +67,7 @@ public sealed class ActivityService(QuestContext context) : IActivityService
             result.Add(new AvailableActivityDto(
                 a.Id,
                 a.Name,
+                string.IsNullOrWhiteSpace(a.Description) ? null : a.Description,
                 string.IsNullOrWhiteSpace(a.ZoneName) ? null : a.ZoneName,
                 a.Points,
                 a.TypeCode,

@@ -8,6 +8,7 @@ namespace Quest.Contracts.Responses;
 public sealed record ActivityListItemResponse(
     int Id,
     string Name,
+    string? Description,
     string? Location,
     int Points,
     string ActivityTypeCode,

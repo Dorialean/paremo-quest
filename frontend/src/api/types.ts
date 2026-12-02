@@ -77,6 +77,8 @@ export interface ScanQrResponse {
 export interface ActivityListItemResponse {
     id: number;
     name: string;
+    /** Краткое описание задания; может отсутствовать. */
+    description: string | null;
     /** Зона/локация проведения; может отсутствовать. */
     location: string | null;
     points: number;

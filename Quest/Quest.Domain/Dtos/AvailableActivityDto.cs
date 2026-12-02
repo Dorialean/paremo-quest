@@ -4,6 +4,7 @@ namespace Quest.Domain.Dtos;
 public sealed record AvailableActivityDto(
     int Id,
     string Name,
+    string? Description,
     string? Location,
     int Points,
     string ActivityTypeCode,

@@ -14,6 +14,9 @@ public class Activity
 
     public required string Name { get; set; }
 
+    /// <summary>Краткое описание задания для игрока (необязательно).</summary>
+    public string? Description { get; set; }
+
     public int Points { get; set; }
 
     public bool Enabled { get; set; } = true;

@@ -110,6 +110,9 @@ export function AvailableTasks({ reloadKey, onScan }: AvailableTasksProps) {
                         </div>
                         <div className="pq-card__body">
                             <div className="pq-card__title">{item.name}</div>
+                            {item.description ? (
+                                <div className="pq-card__desc">{item.description}</div>
+                            ) : null}
                             {item.location ? (
                                 <div className="pq-card__desc">{item.location}</div>
                             ) : null}

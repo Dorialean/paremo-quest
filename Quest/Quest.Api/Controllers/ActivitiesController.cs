@@ -26,7 +26,7 @@ public sealed class ActivitiesController(
     }
 
     private static ActivityListItemResponse ToResponse(AvailableActivityDto dto) =>
-        new(dto.Id, dto.Name, dto.Location, dto.Points, dto.ActivityTypeCode, dto.LinkUrl);
+        new(dto.Id, dto.Name, dto.Description, dto.Location, dto.Points, dto.ActivityTypeCode, dto.LinkUrl);
 
     [HttpPost(ApiEndpoints.Activities.Scan)]
     [ProducesResponseType<ScanQrResponse>(StatusCodes.Status200OK)]

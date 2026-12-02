@@ -85,6 +85,10 @@ namespace Quest.Dal.Migrations
                     b.Property<int>("ActivityTypeId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
                     b.Property<bool>("Enabled")
                         .HasColumnType("boolean");
 
@@ -136,6 +140,7 @@ namespace Quest.Dal.Migrations
                         {
                             Id = 3,
                             ActivityTypeId = 1,
+                            Description = "Подпишись на канал фестиваля в MAX",
                             Enabled = true,
                             Name = "Подписка в MAX",
                             Points = 1,
@@ -145,6 +150,7 @@ namespace Quest.Dal.Migrations
                         {
                             Id = 4,
                             ActivityTypeId = 4,
+                            Description = "Выложи фото в любую соц.сеть",
                             Enabled = true,
                             Name = "Фото в соцсетях",
                             Points = 1,
@@ -154,6 +160,7 @@ namespace Quest.Dal.Migrations
                         {
                             Id = 5,
                             ActivityTypeId = 2,
+                            Description = "Сделай одну попытку",
                             Enabled = true,
                             Name = "Хватайка",
                             Points = 1,
@@ -163,6 +170,7 @@ namespace Quest.Dal.Migrations
                         {
                             Id = 6,
                             ActivityTypeId = 1,
+                            Description = "Оставь впечатление о фестивале",
                             Enabled = true,
                             Name = "Лайк Фесту",
                             Points = 1,
@@ -172,6 +180,7 @@ namespace Quest.Dal.Migrations
                         {
                             Id = 7,
                             ActivityTypeId = 1,
+                            Description = "Поучаствуй в творческом мастер классе",
                             Enabled = true,
                             Name = "Лаунж",
                             Points = 1,
@@ -181,6 +190,7 @@ namespace Quest.Dal.Migrations
                         {
                             Id = 8,
                             ActivityTypeId = 3,
+                            Description = "Купи игрушку на стенде ПАРЕМО",
                             Enabled = true,
                             Name = "Игрушка",
                             Points = 1,
