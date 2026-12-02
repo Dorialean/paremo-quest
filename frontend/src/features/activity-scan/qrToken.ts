@@ -6,8 +6,12 @@ const PENDING_QR_KEY = 'pq.pendingQrToken';
 
 /**
  * Достаёт qrToken из URL. Поддерживаем два источника:
- * - hash (#qr=...): так QR ведёт на https://vk.com/app<ID>#qr=<token>, и VK сохраняет hash;
- * - query (?qr=...): запасной вариант / прямая ссылка.
+ * - query (?qr=...): основной — QR ведёт на https://vk.com/app<ID>?qr=<token>;
+ * - hash (#qr=...): запасной — старые QR/прямые ссылки, где токен был в hash.
+ *
+ * Query выбран основным: если VK откроет приложение как внешнюю ссылку
+ * (m.vk.ru/https://domain, напр. скан «камерой историй»), query-параметры
+ * сохраняются, а hash при таком редиректе теряется.
  */
 export function extractQrTokenFromUrl(): string | null {
     if (typeof window === 'undefined') {
