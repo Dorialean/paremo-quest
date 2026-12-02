@@ -200,6 +200,32 @@
     color: var(--vkui--color_text_accent) !important;
 }
 
+/* Центрирование содержимого ячейки таббара: иконка над подписью, по центру. */
+.pq-tabbar .vkuiTabbarItem {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.pq-tabbar .vkuiTabbarItem__in {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    width: 100%;
+    gap: 2px;
+}
+
+.pq-tabbar .vkuiTabbarItem__text {
+    text-align: center;
+}
+
+/* Воздух над таббаром: последняя карточка не прилипает к нижнему меню. */
+.pq-screen {
+    padding-bottom: 24px;
+}
+
 /* Убираем лишние разделители групп внутри карточек. */
 .pq-clean .vkuiGroup__inner,
 .pq-clean .vkuiSeparator {

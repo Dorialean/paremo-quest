@@ -31,7 +31,7 @@ const RULES = [
 
 export function Rules() {
     return (
-        <Group className="pq-clean">
+        <Group className="pq-clean pq-screen">
             {RULES.map((rule) => (
                 <div className="pq-card" key={rule.title}>
                     <div className="pq-card__row">

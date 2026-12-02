@@ -44,7 +44,7 @@ export function DashboardPanel() {
     }
 
     return (
-        <Group className="pq-clean">
+        <Group className="pq-clean pq-screen">
             <HeroBalance />
             <ScanOverlay />
 

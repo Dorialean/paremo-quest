@@ -113,7 +113,7 @@ export function StorePanel() {
     }
 
     return (
-        <Group className="pq-clean">
+        <Group className="pq-clean pq-screen">
             <ReservationFlow reloadKey={reloadReservation} />
 
             <div style={{ marginTop: 8, marginBottom: 8, fontWeight: 600, fontSize: 17 }}>

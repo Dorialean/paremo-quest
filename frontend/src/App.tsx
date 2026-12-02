@@ -105,34 +105,33 @@ function Main() {
             <ScanProvider>
                 <SplitLayout style={{ maxWidth: 640, margin: '0 auto' }}>
                     <SplitCol>
-                        {/* Epic корректно резервирует место под Tabbar и держит View как историю. */}
+                        {/* Epic корректно резервирует место под Tabbar и держит View как историю.
+                            Tabbar mode="vertical": иконка над подписью, содержимое по центру.
+                            Подпись — через проп text (VKUI центрирует её сам), в children только иконка. */}
                         <Epic
                             activeStory={activeTab}
                             tabbar={
-                                <Tabbar className="pq-tabbar">
+                                <Tabbar className="pq-tabbar" mode="vertical">
                                     <TabbarItem
                                         selected={activeTab === 'tasks'}
                                         onClick={() => setActiveTab('tasks')}
-                                        aria-label="Задания"
+                                        text="Задания"
                                     >
                                         <Icon24GameOutline />
-                                        <span style={{ fontSize: 11, marginTop: 2 }}>Задания</span>
                                     </TabbarItem>
                                     <TabbarItem
                                         selected={activeTab === 'shop'}
                                         onClick={() => setActiveTab('shop')}
-                                        aria-label="Магазин"
+                                        text="Магазин"
                                     >
                                         <Icon24GiftOutline />
-                                        <span style={{ fontSize: 11, marginTop: 2 }}>Магазин</span>
                                     </TabbarItem>
                                     <TabbarItem
                                         selected={activeTab === 'rules'}
                                         onClick={() => setActiveTab('rules')}
-                                        aria-label="Правила"
+                                        text="Правила"
                                     >
                                         <Icon24InfoCircleOutline />
-                                        <span style={{ fontSize: 11, marginTop: 2 }}>Правила</span>
                                     </TabbarItem>
                                 </Tabbar>
                             }
@@ -162,7 +161,7 @@ function Main() {
                     </SplitCol>
                 </SplitLayout>
             </ScanProvider>
-        </PlayerProvider>
+        </PlayerProvider >
     );
 }
 
