@@ -6,6 +6,7 @@ import type { ApiError, ProductResponse } from '../../api/types';
 import { ErrorPlaceholder } from '../../components/ErrorPlaceholder';
 import { LoadingPlaceholder } from '../../components/LoadingPlaceholder';
 import { isAvailable, availabilityText, apiErrorText } from '../../shared/statusText';
+import { pluralPoints } from '../../shared/format';
 import { ReservationFlow } from '../reservation/ReservationFlow';
 
 type ListState = 'loading' | 'ready' | 'error';
@@ -101,8 +102,10 @@ export function StorePanel() {
                                         />
                                     ) : null}
                                     <div style={{ fontWeight: 600, marginTop: 8 }}>{product.name}</div>
+                                    {/* requiredLevel — это порог баллов, а не «уровень» игрока:
+                                        показываем понятную формулировку без дублирования названия категории. */}
                                     <SimpleCell disabled multiline>
-                                        {product.category} · уровень {product.requiredLevel}
+                                        Нужно {product.requiredLevel} {pluralPoints(product.requiredLevel)}
                                     </SimpleCell>
                                     <SimpleCell disabled multiline>
                                         {availabilityText(product.availability)}

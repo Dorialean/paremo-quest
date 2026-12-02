@@ -47,15 +47,21 @@ public sealed class ProductService(QuestContext context, IClock clock) : IProduc
                 continue;
             }
 
+            // Сначала проверяем порог баллов: если их не хватает, показываем именно
+            // «Недостаточно баллов», а не «Закончился», даже когда остаток тоже нулевой.
+            if (product.ProductType.RequiredLevel > user.Balance)
+            {
+                result.Add(ToDto(product, ProductAvailability.InsufficientPoints));
+                continue;
+            }
+
             if (!stocks.TryGetValue(product.Id, out var stock) || stock.Quota - stock.Reserved - stock.Issued <= 0)
             {
                 result.Add(ToDto(product, ProductAvailability.OutOfStock));
                 continue;
             }
 
-            result.Add(product.ProductType.RequiredLevel > user.Balance
-                ? ToDto(product, ProductAvailability.InsufficientPoints)
-                : ToDto(product, ProductAvailability.Available));
+            result.Add(ToDto(product, ProductAvailability.Available));
         }
 
         return result;

@@ -75,25 +75,18 @@ function Main() {
         );
     }
 
-    // Первый запуск — онбординг (до вкладок).
-    if (isFirstLaunch) {
-        return (
-            <SplitLayout>
-                <SplitCol>
-                    <View activePanel="onboarding">
-                        <Panel id="onboarding">
-                            <Onboarding onStart={completeOnboarding} />
-                        </Panel>
-                    </View>
-                </SplitCol>
-            </SplitLayout>
-        );
-    }
-
+    // Онбординг показываем ПОВЕРХ вкладки «Задания», но не блокируем приложение:
+    // раньше отдельный View перекрывал контент, и на части мобильных webview
+    // кнопка «Начать игру» не получала тап. Теперь это обычный блок в потоке.
     const panelContent = (tab: Tab) => {
         switch (tab) {
             case 'tasks':
-                return <DashboardPanel />;
+                return (
+                    <>
+                        {isFirstLaunch ? <Onboarding onStart={completeOnboarding} /> : null}
+                        <DashboardPanel />
+                    </>
+                );
             case 'shop':
                 return <StorePanel />;
             case 'rules':
