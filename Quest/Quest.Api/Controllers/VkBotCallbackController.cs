@@ -23,6 +23,8 @@ public sealed class VkBotCallbackController(
 {
     private const string ConfirmationType = "confirmation";
     private const string MessageNewType = "message_new";
+    // Нажатие на inline-кнопку клавиатуры VK присылает как message_reply (не message_new).
+    private const string MessageReplyType = "message_reply";
 
     [HttpPost(ApiEndpoints.VkBot.Callback)]
     public async Task<IActionResult> Handle(CancellationToken ct)
@@ -79,7 +81,7 @@ public sealed class VkBotCallbackController(
             return Unauthorized();
         }
 
-        if (evt.Type == MessageNewType)
+        if (evt.Type == MessageNewType || evt.Type == MessageReplyType)
         {
             await EnqueueAsync(evt, rawBody, ct);
         }

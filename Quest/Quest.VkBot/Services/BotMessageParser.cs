@@ -47,7 +47,24 @@ public static class BotMessageParser
             return null;
         }
 
-        if (!obj.TryGetProperty("payload", out var payloadEl) || payloadEl.ValueKind != JsonValueKind.String)
+        // Реальный VK кладёт payload в object.message.payload (message_new и message_reply).
+        // Оставляем fallback на object.payload для совместимости с тестами/иными событиями.
+        JsonElement payloadEl;
+        if (obj.TryGetProperty("message", out var message)
+            && message.TryGetProperty("payload", out var messagePayload))
+        {
+            payloadEl = messagePayload;
+        }
+        else if (obj.TryGetProperty("payload", out var directPayload))
+        {
+            payloadEl = directPayload;
+        }
+        else
+        {
+            return null;
+        }
+
+        if (payloadEl.ValueKind != JsonValueKind.String)
         {
             return null;
         }
