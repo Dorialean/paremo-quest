@@ -13,6 +13,51 @@ namespace Quest.Dal.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            // 1) Сначала создаём справочные записи (типы товаров и товар «Попсокет»),
+            //    чтобы последующие ссылки в DailyStocks/Products не нарушали FK.
+            migrationBuilder.UpdateData(
+                table: "ProductTypes",
+                keyColumn: "Id",
+                keyValue: 2,
+                columns: new[] { "Name", "RequiredLevel" },
+                values: new object[] { "Уровень 3", 3 });
+
+            migrationBuilder.UpdateData(
+                table: "ProductTypes",
+                keyColumn: "Id",
+                keyValue: 3,
+                columns: new[] { "Name", "RequiredLevel" },
+                values: new object[] { "Уровень 5", 5 });
+
+            migrationBuilder.InsertData(
+                table: "ProductTypes",
+                columns: new[] { "Id", "Name", "RequiredLevel" },
+                values: new object[,]
+                {
+                    { 5, "Уровень 7", 7 },
+                    { 6, "Уровень 4", 4 }
+                });
+
+            migrationBuilder.UpdateData(
+                table: "Products",
+                keyColumn: "Id",
+                keyValue: 4,
+                column: "ProductTypeId",
+                value: 5);
+
+            migrationBuilder.UpdateData(
+                table: "Products",
+                keyColumn: "Id",
+                keyValue: 5,
+                column: "ProductTypeId",
+                value: 5);
+
+            migrationBuilder.InsertData(
+                table: "Products",
+                columns: new[] { "Id", "Images", "Name", "PhotoUrl", "ProductTypeId", "Sku" },
+                values: new object[] { 7, new[] { "/gifts/popsockets/1.jpg", "/gifts/popsockets/2.jpg", "/gifts/popsockets/3.jpg", "/gifts/popsockets/4.jpg" }, "Попсокет", null, 6, "PPS-01" });
+
+            // 2) Теперь безопасно переназначаем квоты и товары в DailyStocks.
             migrationBuilder.UpdateData(
                 table: "DailyStocks",
                 keyColumn: "Id",
@@ -162,48 +207,6 @@ namespace Quest.Dal.Migrations
                     { 26, new DateOnly(2026, 12, 6), 0, 5, 25, 0 },
                     { 27, new DateOnly(2026, 12, 6), 0, 6, 100, 0 }
                 });
-
-            migrationBuilder.UpdateData(
-                table: "ProductTypes",
-                keyColumn: "Id",
-                keyValue: 2,
-                columns: new[] { "Name", "RequiredLevel" },
-                values: new object[] { "Уровень 3", 3 });
-
-            migrationBuilder.UpdateData(
-                table: "ProductTypes",
-                keyColumn: "Id",
-                keyValue: 3,
-                columns: new[] { "Name", "RequiredLevel" },
-                values: new object[] { "Уровень 5", 5 });
-
-            migrationBuilder.InsertData(
-                table: "ProductTypes",
-                columns: new[] { "Id", "Name", "RequiredLevel" },
-                values: new object[,]
-                {
-                    { 5, "Уровень 7", 7 },
-                    { 6, "Уровень 4", 4 }
-                });
-
-            migrationBuilder.UpdateData(
-                table: "Products",
-                keyColumn: "Id",
-                keyValue: 4,
-                column: "ProductTypeId",
-                value: 5);
-
-            migrationBuilder.UpdateData(
-                table: "Products",
-                keyColumn: "Id",
-                keyValue: 5,
-                column: "ProductTypeId",
-                value: 5);
-
-            migrationBuilder.InsertData(
-                table: "Products",
-                columns: new[] { "Id", "Images", "Name", "PhotoUrl", "ProductTypeId", "Sku" },
-                values: new object[] { 7, new[] { "/gifts/popsockets/1.jpg", "/gifts/popsockets/2.jpg", "/gifts/popsockets/3.jpg", "/gifts/popsockets/4.jpg" }, "Попсокет", null, 6, "PPS-01" });
 
             migrationBuilder.InsertData(
                 table: "DailyStocks",
