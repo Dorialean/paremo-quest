@@ -20,18 +20,7 @@ public sealed class VkAuthService(
     ILogger<VkAuthService> logger) : IVkAuthService
 {
     private const string SignParam = "sign";
-
-    private static readonly string[] SigningKeys =
-    [
-        "vk_app_id",
-        "vk_are_notifications_enabled",
-        "vk_is_app_user",
-        "vk_language",
-        "vk_platform",
-        "vk_ref",
-        "vk_ts",
-        "vk_user_id"
-    ];
+    private const string VkPrefix = "vk_";
 
     private readonly VkOptions _options = options.Value;
 
@@ -79,15 +68,15 @@ public sealed class VkAuthService(
             throw new VkAuthException("Application id does not match.");
         }
 
-        // Подписываются только параметры из зафиксированного набора;
-        // vk_are_notifications_enabled / vk_is_app_user включаются, только когда равно "1"
-        // (ВК опускает "=0" записи при подписи).
+        // Официальный алгоритм VK (Подпись параметров запуска):
+        // 1) берём ВСЕ параметры с префиксом "vk_" (список может меняться — не хардкодим набор);
+        // 2) сортируем по имени ключа;
+        // 3) значения — в URL-кодировке (%2C, %20, ...);
+        // 4) HMAC-SHA256(secret, "k1=v1&k2=v2...") -> base64url.
         var valuesToSign = parameters
-            .Where(kvp => SigningKeys.Contains(kvp.Key, StringComparer.Ordinal))
-            .Where(kvp => kvp.Key is not ("vk_are_notifications_enabled" or "vk_is_app_user")
-                          || kvp.Value == "1")
+            .Where(kvp => kvp.Key.StartsWith(VkPrefix, StringComparison.Ordinal))
             .OrderBy(kvp => kvp.Key, StringComparer.Ordinal)
-            .Select(kvp => $"{kvp.Key}={kvp.Value}");
+            .Select(kvp => $"{kvp.Key}={Uri.EscapeDataString(kvp.Value)}");
 
         var message = string.Join("&", valuesToSign);
         var expected = ComputeSign(message, _options.Secret);

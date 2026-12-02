@@ -146,18 +146,11 @@ public sealed class VkAuthServiceTests
 
     private static string Sign(Dictionary<string, string> parameters, string secret)
     {
-        var signingKeys = new[]
-        {
-            "vk_app_id", "vk_are_notifications_enabled", "vk_is_app_user",
-            "vk_language", "vk_platform", "vk_ref", "vk_ts", "vk_user_id"
-        };
-
+        // Официальный алгоритм VK: все vk_* параметры, сорт по ключу, значения в URL-кодировке.
         var message = parameters
-            .Where(kvp => signingKeys.Contains(kvp.Key))
-            // VK omits "=0" for these two booleans when signing.
-            .Where(kvp => kvp.Key is not ("vk_are_notifications_enabled" or "vk_is_app_user") || kvp.Value == "1")
+            .Where(kvp => kvp.Key.StartsWith("vk_", StringComparison.Ordinal))
             .OrderBy(kvp => kvp.Key, StringComparer.Ordinal)
-            .Select(kvp => $"{kvp.Key}={kvp.Value}");
+            .Select(kvp => $"{kvp.Key}={Uri.EscapeDataString(kvp.Value)}");
 
         var query = string.Join("&", message);
 
