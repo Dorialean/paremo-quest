@@ -56,24 +56,30 @@ public sealed class ReservationService(
                 throw new DomainException("Недостаточно баллов для этого подарка.", "insufficient_level");
             }
 
-            // Атомарное бронирование последней единицы: условный UPDATE на DailyStocks, возвращающий строку.
-            var updated = await context.DailyStocks
-                .FromSqlInterpolated(
-                    $"""UPDATE "DailyStocks" SET "Reserved" = "Reserved" + 1 WHERE "ProductId" = {productId} AND "Date" = {today} AND "Quota" - "Reserved" - "Issued" > 0 RETURNING "Id";""")
-                .Select(d => d.Id)
-                .SingleOrDefaultAsync(cancellationToken);
+            // Атомарное бронирование последней единицы: условный UPDATE на DailyStocks.
+            // ExecuteSqlInterpolatedAsync возвращает число затронутых строк и не требует
+            // композиции над SQL (UPDATE ... RETURNING не композируется через FromSql).
+            var affected = await context.Database.ExecuteSqlInterpolatedAsync(
+                $"""UPDATE "DailyStocks" SET "Reserved" = "Reserved" + 1 WHERE "ProductId" = {productId} AND "Date" = {today} AND "Quota" - "Reserved" - "Issued" > 0""",
+                cancellationToken);
 
-            if (updated == 0)
+            if (affected == 0)
             {
                 // Остатка нет — бронь не создаём (без создания записи DailyStock с нулевой квотой).
                 await transaction.CommitAsync(cancellationToken);
                 return new ReservationDto(0, userId, 0, productId, product.Name, string.Empty, default, default, "OutOfStock");
             }
 
+            // Строка остатка на сегодня гарантированно существует после успешного UPDATE.
+            var dailyStockId = await context.DailyStocks
+                .Where(d => d.ProductId == productId && d.Date == today)
+                .Select(d => d.Id)
+                .SingleAsync(cancellationToken);
+
             var reservation = new Reservation
             {
                 UserId = userId,
-                DailyStockId = updated,
+                DailyStockId = dailyStockId,
                 BookingCode = GenerateBookingCode(),
                 CreatedAt = now,
                 ExpiresAt = now.Add(ReservationTtl),
