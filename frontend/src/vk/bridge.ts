@@ -52,16 +52,26 @@ export async function getLaunchParams(): Promise<LaunchParams> {
  *
  * VK в iframe/webview добавляет параметры запуска прямо в query-строку
  * (`?vk_app_id=...&vk_user_id=...&...&sign=...`) — по отдельности, а не одним
- * блобом. Поэтому сначала ищем явные блобы, а если их нет — собираем строку из
- * известных ключей VK (именно те, что бэкенд использует при проверке подписи:
- * vk_app_id, vk_are_notifications_enabled, vk_is_app_user, vk_language,
- * vk_platform, vk_ref, vk_ts, vk_user_id + sign).
+ * блобом. Ключевой момент: значения НЕЛЬЗЯ декодировать — бэкенд сам парсит
+ * строку (HttpUtility.ParseQueryString) и декодирует. Поэтому отдаём СЫРУЮ
+ * query-строку как есть (без decodeURIComponent), чтобы избежать двойного
+ * декодирования и расхождения подписи (invalid_vk_signature).
+ *
+ * Бэкенд из полученной строки берёт только известные ему ключи подписи
+ * (vk_app_id, vk_user_id, vk_ts, vk_language, vk_platform, vk_ref,
+ * vk_is_app_user, vk_are_notifications_enabled) + sign, поэтому лишние
+ * параметры (например, `qr`) не мешают — их он игнорирует.
  */
 export function extractLaunchParamsFromUrl(): string | null {
     if (typeof window === 'undefined') {
         return null;
     }
-    const params = new URLSearchParams(window.location.search);
+    const search = window.location.search;
+    if (!search || search.length <= 1) {
+        return null;
+    }
+
+    const params = new URLSearchParams(search);
 
     // 1) Явные блобы (некоторые режимы VK кладут строку целиком).
     const blob = params.get('vk_launch_params') ?? params.get('launch_params');
@@ -69,35 +79,15 @@ export function extractLaunchParamsFromUrl(): string | null {
         return blob.trim();
     }
 
-    // 2) Сборка из отдельных параметров VK. Подписываемый набор ключей
-    // (см. VkAuthService.SigningKeys) + sign. Порядок не важен — бэкенд сортирует.
-    const signingKeys = [
-        'vk_app_id',
-        'vk_are_notifications_enabled',
-        'vk_is_app_user',
-        'vk_language',
-        'vk_platform',
-        'vk_ref',
-        'vk_ts',
-        'vk_user_id',
-    ];
-
-    const sign = params.get('sign');
-    const parts: string[] = [];
-    for (const key of signingKeys) {
-        const value = params.get(key);
-        if (value !== null) {
-            parts.push(`${key}=${value}`);
-        }
-    }
-
-    // Без sign и vk_user_id это не валидные параметры запуска.
-    if (!sign || !params.get('vk_user_id')) {
+    // 2) Сырая query-строка без ведущего '?'. Требуем наличие sign и vk_user_id,
+    // иначе это не валидные параметры запуска (например, открыли вне VK).
+    const hasSign = params.has('sign');
+    const hasUserId = params.has('vk_user_id');
+    if (!hasSign || !hasUserId) {
         return null;
     }
 
-    parts.push(`sign=${sign}`);
-    return parts.join('&');
+    return search.replace(/^\?/, '');
 }
 
 function numericOrNull(value: unknown): number | null {

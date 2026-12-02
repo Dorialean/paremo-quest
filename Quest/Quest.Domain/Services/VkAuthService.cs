@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Web;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Quest.Common.Configurations;
 using Quest.Domain.Exceptions;
@@ -13,7 +14,10 @@ namespace Quest.Domain.Services;
 /// 2) sign вычисляется как base64url(hmac_sha256(secret, query_string)),
 ///    где query_string — отсортированные по алфавиту ключи и значения без url-кодирования;
 /// 3) vk_user_id берётся только после успешной проверки подписи.</summary>
-public sealed class VkAuthService(IOptions<VkOptions> options, IHostEnvironment environment) : IVkAuthService
+public sealed class VkAuthService(
+    IOptions<VkOptions> options,
+    IHostEnvironment environment,
+    ILogger<VkAuthService> logger) : IVkAuthService
 {
     private const string SignParam = "sign";
 
@@ -92,6 +96,15 @@ public sealed class VkAuthService(IOptions<VkOptions> options, IHostEnvironment 
                 Encoding.UTF8.GetBytes(expected),
                 Encoding.UTF8.GetBytes(providedSign)))
         {
+            // Временная диагностика: показываем, что именно подписывали и с чем сравнили,
+            // и какие vk_* ключи вообще пришли (без секрета!). Помогает выявить расхождение.
+            logger.LogWarning(
+                "VK sign mismatch. providedSign={Provided} expectedSign={Expected} signedMessage=\"{Message}\" allKeys=[{Keys}]",
+                providedSign,
+                expected,
+                message,
+                string.Join(",", parameters.Keys.OrderBy(k => k, StringComparer.Ordinal)));
+
             throw new VkAuthException("Launch signature is invalid.");
         }
 

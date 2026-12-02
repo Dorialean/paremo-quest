@@ -29,7 +29,10 @@ public sealed class VkAuthServiceTests
             AllowUnsignedLaunchParams = allowUnsigned
         });
 
-        return new VkAuthService(options, new TestHostEnvironment(isDevelopment));
+        return new VkAuthService(
+            options,
+            new TestHostEnvironment(isDevelopment),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<VkAuthService>.Instance);
     }
 
     // --- Existing tests (kept) ---
