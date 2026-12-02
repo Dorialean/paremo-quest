@@ -15,17 +15,21 @@ import {
     Button,
     Spinner,
 } from '@vkontakte/vkui';
+import { Icon24GameOutline, Icon24GiftOutline, Icon24InfoCircleOutline } from '@vkontakte/icons';
 import '@vkontakte/vkui/dist/vkui.css';
+import './theme/theme.css';
 
 import { AuthProvider, useAuth } from './auth';
 import { useOnboarding } from './features/onboarding/useOnboarding';
 import { Onboarding } from './features/onboarding/Onboarding';
+import { PlayerProvider } from './features/player/PlayerProvider';
+import { ScanProvider } from './features/activity-scan/ScanProvider';
 import { useQrTokenPreload } from './features/activity-scan/useQrTokenPreload';
-import { ActivityScanPanel } from './features/activity-scan/ActivityScanPanel';
 import { DashboardPanel } from './features/dashboard/DashboardPanel';
 import { StorePanel } from './features/store/StorePanel';
 import { Rules } from './features/rules/Rules';
 import { apiErrorText } from './shared/statusText';
+import { useAppearance } from './theme/useAppearance';
 
 type Tab = 'tasks' | 'shop' | 'rules';
 
@@ -79,8 +83,6 @@ function Main() {
                                 }
                             >
                                 <div>{apiErrorText(error)}</div>
-                                {/* Приложение рассчитано на запуск внутри клиента ВКонтакте.
-                                    Вне VK launch params (и подпись) недоступны — подсказываем путь. */}
                                 <div style={{ marginTop: 12 }}>
                                     Откройте приложение через клиент ВКонтакте, а не через браузер:
                                     «Сервисы» → ParemoQuest.
@@ -99,70 +101,76 @@ function Main() {
     }
 
     return (
-        <SplitLayout style={{ maxWidth: 640, margin: '0 auto' }}>
-            <SplitCol>
-                {/* Epic корректно резервирует место под Tabbar (padding-bottom)
-                    и держит View как историю, а не как единственную панель. */}
-                <Epic
-                    activeStory={activeTab}
-                    tabbar={
-                        <Tabbar>
-                            {/* Подпись задаётся ТОЛЬКО через children: передача ещё и
-                                `text` дублирует надпись (VKUI рендерит оба слота). */}
-                            <TabbarItem
-                                selected={activeTab === 'tasks'}
-                                onClick={() => setActiveTab('tasks')}
-                            >
-                                Задания
-                            </TabbarItem>
-                            <TabbarItem
-                                selected={activeTab === 'shop'}
-                                onClick={() => setActiveTab('shop')}
-                            >
-                                Магазин
-                            </TabbarItem>
-                            <TabbarItem
-                                selected={activeTab === 'rules'}
-                                onClick={() => setActiveTab('rules')}
-                            >
-                                Правила
-                            </TabbarItem>
-                        </Tabbar>
-                    }
-                >
-                    <View id="tasks" activePanel="tasks" {...NO_ANIMATED_VIEW_PROPS}>
-                        <Panel id="tasks">
-                            <PanelHeader>ParemoQuest</PanelHeader>
-                            {/* Онбординг — обычный блок в потоке (не отдельный View).
-                                Сканирование задания — кнопкой ВНУТРИ приложения. */}
-                            {isFirstLaunch ? <Onboarding onStart={completeOnboarding} /> : null}
-                            <ActivityScanPanel />
-                            <DashboardPanel />
-                        </Panel>
-                    </View>
+        <PlayerProvider>
+            <ScanProvider>
+                <SplitLayout style={{ maxWidth: 640, margin: '0 auto' }}>
+                    <SplitCol>
+                        {/* Epic корректно резервирует место под Tabbar и держит View как историю. */}
+                        <Epic
+                            activeStory={activeTab}
+                            tabbar={
+                                <Tabbar className="pq-tabbar">
+                                    <TabbarItem
+                                        selected={activeTab === 'tasks'}
+                                        onClick={() => setActiveTab('tasks')}
+                                        aria-label="Задания"
+                                    >
+                                        <Icon24GameOutline />
+                                        <span style={{ fontSize: 11, marginTop: 2 }}>Задания</span>
+                                    </TabbarItem>
+                                    <TabbarItem
+                                        selected={activeTab === 'shop'}
+                                        onClick={() => setActiveTab('shop')}
+                                        aria-label="Магазин"
+                                    >
+                                        <Icon24GiftOutline />
+                                        <span style={{ fontSize: 11, marginTop: 2 }}>Магазин</span>
+                                    </TabbarItem>
+                                    <TabbarItem
+                                        selected={activeTab === 'rules'}
+                                        onClick={() => setActiveTab('rules')}
+                                        aria-label="Правила"
+                                    >
+                                        <Icon24InfoCircleOutline />
+                                        <span style={{ fontSize: 11, marginTop: 2 }}>Правила</span>
+                                    </TabbarItem>
+                                </Tabbar>
+                            }
+                        >
+                            <View id="tasks" activePanel="tasks" {...NO_ANIMATED_VIEW_PROPS}>
+                                <Panel id="tasks">
+                                    <PanelHeader>ParemoQuest</PanelHeader>
+                                    {isFirstLaunch ? <Onboarding onStart={completeOnboarding} /> : null}
+                                    <DashboardPanel />
+                                </Panel>
+                            </View>
 
-                    <View id="shop" activePanel="shop" {...NO_ANIMATED_VIEW_PROPS}>
-                        <Panel id="shop">
-                            <PanelHeader>Магазин</PanelHeader>
-                            <StorePanel />
-                        </Panel>
-                    </View>
+                            <View id="shop" activePanel="shop" {...NO_ANIMATED_VIEW_PROPS}>
+                                <Panel id="shop">
+                                    <PanelHeader>Магазин</PanelHeader>
+                                    <StorePanel />
+                                </Panel>
+                            </View>
 
-                    <View id="rules" activePanel="rules" {...NO_ANIMATED_VIEW_PROPS}>
-                        <Panel id="rules">
-                            <PanelHeader>Правила</PanelHeader>
-                            <Rules />
-                        </Panel>
-                    </View>
-                </Epic>
-            </SplitCol>
-        </SplitLayout>
+                            <View id="rules" activePanel="rules" {...NO_ANIMATED_VIEW_PROPS}>
+                                <Panel id="rules">
+                                    <PanelHeader>Правила</PanelHeader>
+                                    <Rules />
+                                </Panel>
+                            </View>
+                        </Epic>
+                    </SplitCol>
+                </SplitLayout>
+            </ScanProvider>
+        </PlayerProvider>
     );
 }
 
 export default function App() {
+    const appearance = useAppearance();
+
     return (
-        <ConfigProvider>
+        <ConfigProvider appearance={appearance}>
             <AdaptivityProvider>
                 <AppRoot>
                     <AuthProvider>

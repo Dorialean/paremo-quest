@@ -1,0 +1,280 @@
+/* =============================================================================
+ * Фирменная тема PAREMO для VK Mini App.
+ *
+ * Палитра из логотипа:
+ *   #7E3596  Primary (яркий фиолетовый)
+ *   #522E75  Dark Accent (текст / контраст)
+ *   #C68EC4  Secondary (бейджи / подложки)
+ *   #FFFFFF  фон карточек в светлой теме
+ *
+ * Переменные VKUI переопределяются для обеих схем: атрибут data-theme
+ * выставляется на <html> хуком useAppearance и дублируется colorScheme
+ * в ConfigProvider.
+ * ============================================================================= */
+
+:root {
+    /* Общие брендовые токены (доступны в обеих темах). */
+    --pq-primary: #7e3596;
+    --pq-primary-dark: #522e75;
+    --pq-secondary: #c68ec4;
+    --pq-radius-card: 16px;
+    --pq-radius-button: 14px;
+    --pq-card-padding: 16px;
+}
+
+/* ---------------------------------------------------------------- LIGHT ---- */
+:root[data-theme='light'] {
+    --vkui--color_background: #f6eef7;
+    --vkui--color_background_content: #ffffff;
+    --vkui--color_background_secondary: rgba(198, 142, 196, 0.12);
+    --vkui--color_background_tertiary: rgba(198, 142, 196, 0.16);
+    --vkui--color_background_accent: #7e3596;
+    --vkui--color_background_accent_themed: #7e3596;
+    --vkui--color_background_accent_hover: #522e75;
+    --vkui--color_background_accent_active: #522e75;
+    --vkui--color_background_accent_tint: rgba(198, 142, 196, 0.2);
+    --vkui--color_icon_accent: #7e3596;
+    --vkui--color_icon_accent_themed: #7e3596;
+    --vkui--color_text_accent: #7e3596;
+    --vkui--color_text_accent_themed: #7e3596;
+    --vkui--color_text_link: #7e3596;
+    --vkui--color_text_primary: #522e75;
+    --vkui--color_text_secondary: rgba(82, 46, 117, 0.7);
+    --vkui--color_text_subhead: rgba(82, 46, 117, 0.85);
+    --vkui--color_separator_primary: rgba(198, 142, 196, 0.35);
+    --vkui--color_separator_secondary: rgba(198, 142, 196, 0.25);
+    --vkui--color_stroke_accent: #7e3596;
+    --vkui--color_field_background: rgba(198, 142, 196, 0.1);
+    --vkui--color_tabbar_text_inactive: rgba(82, 46, 117, 0.55);
+
+    /* Собственные токены для карточек/hero. */
+    --pq-surface: #ffffff;
+    --pq-surface-border: 1px solid rgba(198, 142, 196, 0.35);
+    --pq-shadow-accent: 0 6px 18px rgba(126, 53, 150, 0.28);
+    --pq-hero-from: #7e3596;
+    --pq-hero-to: #522e75;
+}
+
+/* ----------------------------------------------------------------- DARK ---- */
+:root[data-theme='dark'] {
+    --vkui--color_background: #140d1c;
+    --vkui--color_background_content: #21162e;
+    --vkui--color_background_secondary: #21162e;
+    --vkui--color_background_tertiary: #2a1c3a;
+    --vkui--color_background_accent: #9d4edd;
+    --vkui--color_background_accent_themed: #9d4edd;
+    --vkui--color_background_accent_hover: #b565d8;
+    --vkui--color_background_accent_active: #b565d8;
+    --vkui--color_background_accent_tint: rgba(198, 142, 196, 0.16);
+    --vkui--color_icon_accent: #b565d8;
+    --vkui--color_icon_accent_themed: #b565d8;
+    --vkui--color_text_accent: #b565d8;
+    --vkui--color_text_accent_themed: #b565d8;
+    --vkui--color_text_link: #c68ec4;
+    --vkui--color_text_primary: #f5effa;
+    --vkui--color_text_secondary: #b8a6c9;
+    --vkui--color_text_subhead: #d5c8e4;
+    --vkui--color_separator_primary: rgba(198, 142, 196, 0.18);
+    --vkui--color_separator_secondary: rgba(198, 142, 196, 0.12);
+    --vkui--color_stroke_accent: #9d4edd;
+    --vkui--color_field_background: rgba(198, 142, 196, 0.1);
+    --vkui--color_tabbar_text_inactive: rgba(184, 166, 201, 0.7);
+
+    --pq-surface: #21162e;
+    --pq-surface-border: 1px solid rgba(198, 142, 196, 0.18);
+    --pq-shadow-accent: 0 6px 18px rgba(157, 78, 221, 0.35);
+    --pq-hero-from: #522e75;
+    --pq-hero-to: #2a1c3a;
+}
+
+/* ------------------------------------------------------- КОМПОНЕНТЫ UI ---- */
+
+/* Hero-блок с балансом и главной CTA. */
+.pq-hero {
+    margin: 12px 0 4px;
+    padding: 20px;
+    border-radius: var(--pq-radius-card);
+    background: linear-gradient(135deg, var(--pq-hero-from), var(--pq-hero-to));
+    color: #ffffff;
+    box-shadow: var(--pq-shadow-accent);
+}
+
+.pq-hero__title {
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    opacity: 0.8;
+}
+
+.pq-hero__balance {
+    font-size: 44px;
+    font-weight: 700;
+    line-height: 1.1;
+    margin: 4px 0 2px;
+}
+
+.pq-hero__subtitle {
+    font-size: 14px;
+    opacity: 0.85;
+    margin-bottom: 16px;
+}
+
+.pq-hero__cta {
+    border-radius: var(--pq-radius-button) !important;
+    box-shadow: var(--pq-shadow-accent);
+    font-weight: 600;
+}
+
+/* Карточка-контейнер (задания, магазин, правила). */
+.pq-card {
+    background: var(--pq-surface);
+    border: var(--pq-surface-border);
+    border-radius: var(--pq-radius-card);
+    padding: var(--pq-card-padding);
+    margin-bottom: 12px;
+    box-sizing: border-box;
+}
+
+.pq-card__row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.pq-card__icon {
+    flex: 0 0 auto;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(198, 142, 196, 0.16);
+    color: var(--vkui--color_icon_accent);
+}
+
+.pq-card__body {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.pq-card__title {
+    font-weight: 600;
+    font-size: 16px;
+    color: var(--vkui--color_text_primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pq-card__desc {
+    font-size: 13px;
+    color: var(--vkui--color_text_secondary);
+    margin-top: 2px;
+}
+
+/* Бейдж (награда / цена / статус). */
+.pq-badge {
+    flex: 0 0 auto;
+    padding: 6px 10px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    background: rgba(198, 142, 196, 0.16);
+    color: var(--vkui--color_text_accent);
+}
+
+.pq-badge--done {
+    background: rgba(198, 142, 196, 0.24);
+    color: var(--vkui--color_text_accent);
+}
+
+.pq-badge--muted {
+    background: rgba(198, 142, 196, 0.1);
+    color: var(--vkui--color_text_secondary);
+}
+
+/* Активная вкладка таббара — фирменный фиолетовый. */
+.pq-tabbar .vkuiTabbarItem--selected {
+    color: var(--vkui--color_text_accent) !important;
+}
+
+/* Убираем лишние разделители групп внутри карточек. */
+.pq-clean .vkuiGroup__inner,
+.pq-clean .vkuiSeparator {
+    border: none !important;
+    background: transparent !important;
+}
+
+/* Скелетоны. */
+.pq-skeleton {
+    border-radius: var(--pq-radius-card);
+    background: linear-gradient(
+        90deg,
+        rgba(198, 142, 196, 0.12) 25%,
+        rgba(198, 142, 196, 0.24) 37%,
+        rgba(198, 142, 196, 0.12) 63%
+    );
+    background-size: 400% 100%;
+    animation: pq-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+.pq-skeleton--card {
+    height: 84px;
+    margin-bottom: 12px;
+}
+
+.pq-skeleton--hero {
+    height: 168px;
+    margin: 12px 0 16px;
+}
+
+@keyframes pq-skeleton-shimmer {
+    0% {
+        background-position: 100% 50%;
+    }
+    100% {
+        background-position: 0 50%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pq-skeleton {
+        animation: none;
+    }
+}
+
+/* Экран успешного начисления баллов. */
+.pq-success {
+    text-align: center;
+    padding: 24px 16px;
+    border-radius: var(--pq-radius-card);
+    background: var(--pq-surface);
+    border: var(--pq-surface-border);
+}
+
+.pq-success__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--pq-primary), var(--pq-primary-dark));
+    color: #ffffff;
+    margin-bottom: 12px;
+}
+
+.pq-success__points {
+    font-size: 36px;
+    font-weight: 700;
+    color: var(--vkui--color_text_accent);
+    line-height: 1.1;
+}
+
+.pq-success__caption {
+    color: var(--vkui--color_text_secondary);
+    font-size: 14px;
+    margin-top: 4px;
+}
