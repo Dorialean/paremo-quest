@@ -23,5 +23,18 @@ public class ActivityConfiguration : IEntityTypeConfiguration<Activity>
             .WithMany(t => t.Activities)
             .HasForeignKey(a => a.ActivityTypeId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // 8 заданий квеста PAREMO, по 1 баллу каждое, по одному на зону.
+        // ActivityTypeId: 1=single, 2=claw, 3=purchase, 4=photo (см. ActivityTypeConfiguration).
+        builder.HasData(
+            new Activity { Id = 1, ZoneId = 1, ActivityTypeId = 4, Name = "Фото в кубе, Сторона 1", Points = 1 },
+            new Activity { Id = 2, ZoneId = 2, ActivityTypeId = 4, Name = "Фото в кубе, Сторона 2", Points = 1 },
+            new Activity { Id = 3, ZoneId = 3, ActivityTypeId = 1, Name = "Подписка в MAX", Points = 1 },
+            new Activity { Id = 4, ZoneId = 4, ActivityTypeId = 4, Name = "Фото в соцсетях", Points = 1 },
+            new Activity { Id = 5, ZoneId = 5, ActivityTypeId = 2, Name = "Хватайка", Points = 1 },
+            new Activity { Id = 6, ZoneId = 6, ActivityTypeId = 1, Name = "Лайк Фесту", Points = 1 },
+            new Activity { Id = 7, ZoneId = 7, ActivityTypeId = 1, Name = "Лаунж", Points = 1 },
+            new Activity { Id = 8, ZoneId = 8, ActivityTypeId = 3, Name = "Игрушка", Points = 1 }
+        );
     }
 }

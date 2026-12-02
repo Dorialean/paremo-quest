@@ -112,6 +112,80 @@ namespace Quest.Dal.Migrations
                     b.HasIndex("ZoneId");
 
                     b.ToTable("Activities");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            ActivityTypeId = 4,
+                            Enabled = true,
+                            Name = "Фото в кубе, Сторона 1",
+                            Points = 1,
+                            ZoneId = 1
+                        },
+                        new
+                        {
+                            Id = 2,
+                            ActivityTypeId = 4,
+                            Enabled = true,
+                            Name = "Фото в кубе, Сторона 2",
+                            Points = 1,
+                            ZoneId = 2
+                        },
+                        new
+                        {
+                            Id = 3,
+                            ActivityTypeId = 1,
+                            Enabled = true,
+                            Name = "Подписка в MAX",
+                            Points = 1,
+                            ZoneId = 3
+                        },
+                        new
+                        {
+                            Id = 4,
+                            ActivityTypeId = 4,
+                            Enabled = true,
+                            Name = "Фото в соцсетях",
+                            Points = 1,
+                            ZoneId = 4
+                        },
+                        new
+                        {
+                            Id = 5,
+                            ActivityTypeId = 2,
+                            Enabled = true,
+                            Name = "Хватайка",
+                            Points = 1,
+                            ZoneId = 5
+                        },
+                        new
+                        {
+                            Id = 6,
+                            ActivityTypeId = 1,
+                            Enabled = true,
+                            Name = "Лайк Фесту",
+                            Points = 1,
+                            ZoneId = 6
+                        },
+                        new
+                        {
+                            Id = 7,
+                            ActivityTypeId = 1,
+                            Enabled = true,
+                            Name = "Лаунж",
+                            Points = 1,
+                            ZoneId = 7
+                        },
+                        new
+                        {
+                            Id = 8,
+                            ActivityTypeId = 3,
+                            Enabled = true,
+                            Name = "Игрушка",
+                            Points = 1,
+                            ZoneId = 8
+                        });
                 });
 
             modelBuilder.Entity("Quest.Dal.Contexts.Quest.Entities.ActivityType", b =>
@@ -328,6 +402,224 @@ namespace Quest.Dal.Migrations
 
                             t.HasCheckConstraint("CK_DailyStocks_Total", "\"Reserved\" + \"Issued\" <= \"Quota\"");
                         });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Date = new DateOnly(2026, 12, 3),
+                            Issued = 0,
+                            ProductId = 1,
+                            Quota = 750,
+                            Reserved = 0
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Date = new DateOnly(2026, 12, 3),
+                            Issued = 0,
+                            ProductId = 2,
+                            Quota = 350,
+                            Reserved = 0
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Date = new DateOnly(2026, 12, 3),
+                            Issued = 0,
+                            ProductId = 3,
+                            Quota = 500,
+                            Reserved = 0
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Date = new DateOnly(2026, 12, 3),
+                            Issued = 0,
+                            ProductId = 4,
+                            Quota = 100,
+                            Reserved = 0
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Date = new DateOnly(2026, 12, 3),
+                            Issued = 0,
+                            ProductId = 5,
+                            Quota = 25,
+                            Reserved = 0
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Date = new DateOnly(2026, 12, 3),
+                            Issued = 0,
+                            ProductId = 6,
+                            Quota = 100,
+                            Reserved = 0
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Date = new DateOnly(2026, 12, 4),
+                            Issued = 0,
+                            ProductId = 1,
+                            Quota = 750,
+                            Reserved = 0
+                        },
+                        new
+                        {
+                            Id = 8,
+                            Date = new DateOnly(2026, 12, 4),
+                            Issued = 0,
+                            ProductId = 2,
+                            Quota = 350,
+                            Reserved = 0
+                        },
+                        new
+                        {
+                            Id = 9,
+                            Date = new DateOnly(2026, 12, 4),
+                            Issued = 0,
+                            ProductId = 3,
+                            Quota = 500,
+                            Reserved = 0
+                        },
+                        new
+                        {
+                            Id = 10,
+                            Date = new DateOnly(2026, 12, 4),
+                            Issued = 0,
+                            ProductId = 4,
+                            Quota = 100,
+                            Reserved = 0
+                        },
+                        new
+                        {
+                            Id = 11,
+                            Date = new DateOnly(2026, 12, 4),
+                            Issued = 0,
+                            ProductId = 5,
+                            Quota = 25,
+                            Reserved = 0
+                        },
+                        new
+                        {
+                            Id = 12,
+                            Date = new DateOnly(2026, 12, 4),
+                            Issued = 0,
+                            ProductId = 6,
+                            Quota = 100,
+                            Reserved = 0
+                        },
+                        new
+                        {
+                            Id = 13,
+                            Date = new DateOnly(2026, 12, 5),
+                            Issued = 0,
+                            ProductId = 1,
+                            Quota = 750,
+                            Reserved = 0
+                        },
+                        new
+                        {
+                            Id = 14,
+                            Date = new DateOnly(2026, 12, 5),
+                            Issued = 0,
+                            ProductId = 2,
+                            Quota = 350,
+                            Reserved = 0
+                        },
+                        new
+                        {
+                            Id = 15,
+                            Date = new DateOnly(2026, 12, 5),
+                            Issued = 0,
+                            ProductId = 3,
+                            Quota = 500,
+                            Reserved = 0
+                        },
+                        new
+                        {
+                            Id = 16,
+                            Date = new DateOnly(2026, 12, 5),
+                            Issued = 0,
+                            ProductId = 4,
+                            Quota = 100,
+                            Reserved = 0
+                        },
+                        new
+                        {
+                            Id = 17,
+                            Date = new DateOnly(2026, 12, 5),
+                            Issued = 0,
+                            ProductId = 5,
+                            Quota = 25,
+                            Reserved = 0
+                        },
+                        new
+                        {
+                            Id = 18,
+                            Date = new DateOnly(2026, 12, 5),
+                            Issued = 0,
+                            ProductId = 6,
+                            Quota = 100,
+                            Reserved = 0
+                        },
+                        new
+                        {
+                            Id = 19,
+                            Date = new DateOnly(2026, 12, 6),
+                            Issued = 0,
+                            ProductId = 1,
+                            Quota = 750,
+                            Reserved = 0
+                        },
+                        new
+                        {
+                            Id = 20,
+                            Date = new DateOnly(2026, 12, 6),
+                            Issued = 0,
+                            ProductId = 2,
+                            Quota = 350,
+                            Reserved = 0
+                        },
+                        new
+                        {
+                            Id = 21,
+                            Date = new DateOnly(2026, 12, 6),
+                            Issued = 0,
+                            ProductId = 3,
+                            Quota = 500,
+                            Reserved = 0
+                        },
+                        new
+                        {
+                            Id = 22,
+                            Date = new DateOnly(2026, 12, 6),
+                            Issued = 0,
+                            ProductId = 4,
+                            Quota = 100,
+                            Reserved = 0
+                        },
+                        new
+                        {
+                            Id = 23,
+                            Date = new DateOnly(2026, 12, 6),
+                            Issued = 0,
+                            ProductId = 5,
+                            Quota = 25,
+                            Reserved = 0
+                        },
+                        new
+                        {
+                            Id = 24,
+                            Date = new DateOnly(2026, 12, 6),
+                            Issued = 0,
+                            ProductId = 6,
+                            Quota = 100,
+                            Reserved = 0
+                        });
                 });
 
             modelBuilder.Entity("Quest.Dal.Contexts.Quest.Entities.Issuance", b =>
@@ -413,6 +705,50 @@ namespace Quest.Dal.Migrations
                         .IsUnique();
 
                     b.ToTable("Products");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Name = "Значок",
+                            ProductTypeId = 1,
+                            Sku = "PIN-01"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Name = "Брелок",
+                            ProductTypeId = 3,
+                            Sku = "KEY-01"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Name = "Браслет",
+                            ProductTypeId = 2,
+                            Sku = "BRC-01"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Name = "Картхолдер",
+                            ProductTypeId = 4,
+                            Sku = "CRD-01"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Name = "Бутылка",
+                            ProductTypeId = 4,
+                            Sku = "BTL-01"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Name = "Фигурка",
+                            ProductTypeId = 4,
+                            Sku = "FIG-01"
+                        });
                 });
 
             modelBuilder.Entity("Quest.Dal.Contexts.Quest.Entities.ProductType", b =>
@@ -442,26 +778,26 @@ namespace Quest.Dal.Migrations
                         new
                         {
                             Id = 1,
-                            Name = "Малый",
-                            RequiredLevel = 4
+                            Name = "Уровень 2",
+                            RequiredLevel = 2
                         },
                         new
                         {
                             Id = 2,
-                            Name = "Средний",
-                            RequiredLevel = 12
+                            Name = "Уровень 6",
+                            RequiredLevel = 6
                         },
                         new
                         {
                             Id = 3,
-                            Name = "Большой",
-                            RequiredLevel = 22
+                            Name = "Уровень 7",
+                            RequiredLevel = 7
                         },
                         new
                         {
                             Id = 4,
-                            Name = "Суперприз",
-                            RequiredLevel = 32
+                            Name = "Уровень 8",
+                            RequiredLevel = 8
                         });
                 });
 
@@ -498,6 +834,64 @@ namespace Quest.Dal.Migrations
                         .IsUnique();
 
                     b.ToTable("QrCodes");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            ActivityId = 1,
+                            Enabled = true,
+                            Token = "33bff03a6257461db9c28301e6896d38"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            ActivityId = 2,
+                            Enabled = true,
+                            Token = "16daab952c9c49c1abf7031f18286a73"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            ActivityId = 3,
+                            Enabled = true,
+                            Token = "6fcd81d60ef349f697180dea4a322ddb"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            ActivityId = 4,
+                            Enabled = true,
+                            Token = "ddf3dcef03b4432cafb60e240a4c1aa4"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            ActivityId = 5,
+                            Enabled = true,
+                            Token = "1f536afa99b2418d99c3b6b29465ae7c"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            ActivityId = 6,
+                            Enabled = true,
+                            Token = "8755d29263ff4cfc9726bfd356e6e413"
+                        },
+                        new
+                        {
+                            Id = 7,
+                            ActivityId = 7,
+                            Enabled = true,
+                            Token = "b5dd0b996b4047b3850ca9e522d094e4"
+                        },
+                        new
+                        {
+                            Id = 8,
+                            ActivityId = 8,
+                            Enabled = true,
+                            Token = "576ade16eb974a54abea9d66ab77c8f9"
+                        });
                 });
 
             modelBuilder.Entity("Quest.Dal.Contexts.Quest.Entities.Reservation", b =>
@@ -731,6 +1125,56 @@ namespace Quest.Dal.Migrations
                     b.HasIndex("Order");
 
                     b.ToTable("Zones");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Name = "Фотокуб-A",
+                            Order = 1
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Name = "Фотокуб-B",
+                            Order = 2
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Name = "Подписка MAX",
+                            Order = 3
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Name = "Фото в соцсетях",
+                            Order = 4
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Name = "Хватайка",
+                            Order = 5
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Name = "Лайк Фесту",
+                            Order = 6
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Name = "Лаунж",
+                            Order = 7
+                        },
+                        new
+                        {
+                            Id = 8,
+                            Name = "Игрушка",
+                            Order = 8
+                        });
                 });
 
             modelBuilder.Entity("Quest.Dal.Contexts.Quest.Entities.Accrual", b =>

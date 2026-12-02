@@ -18,5 +18,16 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
             .WithMany(t => t.Products)
             .HasForeignKey(p => p.ProductTypeId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // 6 призов. ProductTypeId соответствует порогу баллов:
+        // 1=Ур.2 (Значок), 2=Ур.6 (Браслет), 3=Ур.7 (Брелок), 4=Ур.8 (Фигурка/Картхолдер/Бутылка).
+        builder.HasData(
+            new Product { Id = 1, Name = "Значок", Sku = "PIN-01", ProductTypeId = 1 },
+            new Product { Id = 2, Name = "Брелок", Sku = "KEY-01", ProductTypeId = 3 },
+            new Product { Id = 3, Name = "Браслет", Sku = "BRC-01", ProductTypeId = 2 },
+            new Product { Id = 4, Name = "Картхолдер", Sku = "CRD-01", ProductTypeId = 4 },
+            new Product { Id = 5, Name = "Бутылка", Sku = "BTL-01", ProductTypeId = 4 },
+            new Product { Id = 6, Name = "Фигурка", Sku = "FIG-01", ProductTypeId = 4 }
+        );
     }
 }
