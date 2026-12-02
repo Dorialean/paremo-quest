@@ -52,44 +52,75 @@ export async function getLaunchParams(): Promise<LaunchParams> {
     };
 }
 
+/** Результат открытия нативного сканера. */
+export type CodeReaderResult =
+    | { status: 'ok'; code: string }
+    /** Пользователь закрыл сканер — это не ошибка, показывать нечего. */
+    | { status: 'cancelled' }
+    /** Метод недоступен (вне клиента VK / старая версия). */
+    | { status: 'unsupported'; details: string }
+    /** Реальная ошибка: нет доступа к камере, отказ, внутренний сбой. */
+    | { status: 'error'; details: string };
+
 /**
- * Открывает нативный QR-сканер VK поверх Mini App и возвращает считанную строку.
+ * Открывает нативный QR-сканер VK поверх Mini App.
  *
  * Преимущество перед deep-link: пользователь не покидает приложение, и мы
- * гарантированно получаем содержимое QR в JS (без редиректов m.vk.ru/...,
- * которые ломают запуск Mini App на Android из контекста «историй»).
+ * гарантированно получаем содержимое QR в JS (без редиректов m.vk.ru/...).
  *
- * Возвращает `null`, если пользователь закрыл сканер или приложение
- * запущено вне клиента VK (метод недоступен). Прочие ошибки пробрасываются.
+ * Возвращает структурированный результат вместо «тихого» null — на iOS
+ * важно показать причину (например, запрет доступа к камере в настройках).
  */
-export async function openCodeReader(): Promise<string | null> {
+export async function openCodeReaderDetailed(): Promise<CodeReaderResult> {
     try {
         const data = (await bridge.send('VKWebAppOpenCodeReader')) as RawCodeReaderResponse;
         const code = typeof data?.code_data === 'string' ? data.code_data.trim() : '';
-        return code !== '' ? code : null;
-    } catch (error) {
-        // Вне клиента VK Bridge отвечает ошибкой "Client is not supported"
-        // (или пользователь отменил ввод). Оба случая = «кода нет».
-        if (isReaderCancelledOrUnsupported(error)) {
-            return null;
+        if (code === '') {
+            return { status: 'cancelled' };
         }
-        throw error;
+        return { status: 'ok', code };
+    } catch (error) {
+        const details = describeError(error);
+        if (isUnsupported(details)) {
+            return { status: 'unsupported', details };
+        }
+        if (isCancelled(details)) {
+            return { status: 'cancelled' };
+        }
+        return { status: 'error', details };
     }
 }
 
-function isReaderCancelledOrUnsupported(error: unknown): boolean {
+/**
+ * Упрощённая обёртка (обратная совместимость): код или null.
+ * Для UI используйте {@link openCodeReaderDetailed} — там есть причина отказа.
+ */
+export async function openCodeReader(): Promise<string | null> {
+    const result = await openCodeReaderDetailed();
+    return result.status === 'ok' ? result.code : null;
+}
+
+/** Сериализует ошибку VK Bridge в читаемую строку для диагностики. */
+export function describeError(error: unknown): string {
     if (error == null) {
-        return true;
+        return 'unknown';
     }
-    const message =
-        typeof error === 'string'
-            ? error
-            : typeof error === 'object' && 'error_data' in error
-                ? JSON.stringify(error)
-                : '';
-    // VK Bridge отдаёт error_type: 'client_error' + error_data.error_code,
-    // но точный код зависит от платформы — матчим по подстрокам.
-    return /not supported|cancel|closed|client is not/i.test(message);
+    if (typeof error === 'string') {
+        return error;
+    }
+    try {
+        return JSON.stringify(error);
+    } catch {
+        return String(error);
+    }
+}
+
+function isUnsupported(details: string): boolean {
+    return /not supported|client is not|method is not supported|unsupported/i.test(details);
+}
+
+function isCancelled(details: string): boolean {
+    return /cancel|closed|user closed/i.test(details);
 }
 
 /**

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { scanActivity } from '../../api/activities';
 import type { ApiError, ScanQrResponse } from '../../api/types';
-import { openCodeReader } from '../../vk/bridge';
+import { openCodeReaderDetailed } from '../../vk/bridge';
 import { clearQrToken, readQrToken, storeQrToken, tokenFromScannedText } from './qrToken';
 
 export type ScanPhase = 'idle' | 'reading' | 'scanning' | 'done' | 'network-error';
@@ -83,28 +83,54 @@ export function ScanProvider({ children }: { children: ReactNode }) {
         setNotice(null);
         setPhase('reading');
         try {
-            const scanned = await openCodeReader();
-            if (scanned === null) {
-                setNotice('Сканер недоступен. Откройте приложение в клиенте ВКонтакте.');
-                setPhase('idle');
-                return;
-            }
+            const result = await openCodeReaderDetailed();
 
-            const token = tokenFromScannedText(scanned);
-            if (!token) {
-                setNotice('В этом QR-коде нет кода задания.');
-                setPhase('idle');
-                return;
+            switch (result.status) {
+                case 'ok': {
+                    const token = tokenFromScannedText(result.code);
+                    if (!token) {
+                        setNotice('В этом QR-коде нет кода задания.');
+                        setPhase('idle');
+                        return;
+                    }
+                    pendingTokenRef.current = token;
+                    storeQrToken(token);
+                    await runScan(token);
+                    return;
+                }
+                case 'cancelled':
+                    // Пользователь сам закрыл камеру — молчим.
+                    setPhase('idle');
+                    return;
+                case 'unsupported':
+                    setNotice(
+                        'Сканер не поддерживается этой версией ВКонтакте. Обновите приложение или откройте код через кнопку в боте.',
+                    );
+                    setPhase('idle');
+                    return;
+                case 'error':
+                    // iOS: чаще всего нет доступа к камере в настройках iPhone
+                    // либо VK вернул ошибку сканера. Показываем детали.
+                    setNotice(`Не удалось открыть сканер: ${result.details}`);
+                    setPhase('idle');
+                    return;
             }
-
-            pendingTokenRef.current = token;
-            storeQrToken(token);
-            await runScan(token);
-        } catch {
-            setNotice('Не удалось открыть сканер. Попробуйте ещё раз.');
+        } catch (err) {
+            setNotice(`Не удалось открыть сканер: ${describeUnknown(err)}`);
             setPhase('idle');
         }
     }, [runScan]);
+
+    function describeUnknown(err: unknown): string {
+        if (err instanceof Error) {
+            return err.message || err.name;
+        }
+        try {
+            return JSON.stringify(err);
+        } catch {
+            return String(err);
+        }
+    }
 
     const retry = useCallback(() => {
         const token = pendingTokenRef.current;

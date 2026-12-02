@@ -30,6 +30,7 @@ import { StorePanel } from './features/store/StorePanel';
 import { Rules } from './features/rules/Rules';
 import { apiErrorText } from './shared/statusText';
 import { useAppearance } from './theme/useAppearance';
+import { useVkPlatform } from './theme/useVkPlatform';
 
 type Tab = 'tasks' | 'shop' | 'rules';
 
@@ -172,9 +173,12 @@ function Main() {
 
 export default function App() {
     const appearance = useAppearance();
+    const { platform, isWebView } = useVkPlatform();
 
+    // platform/isWebView важны для iOS: VKUI по-разному считает высоту шапки
+    // и обрабатывает тач-жесты в WKWebView и в обычном браузере.
     return (
-        <ConfigProvider appearance={appearance}>
+        <ConfigProvider appearance={appearance} platform={platform} isWebView={isWebView}>
             <AdaptivityProvider>
                 <AppRoot>
                     <AuthProvider>

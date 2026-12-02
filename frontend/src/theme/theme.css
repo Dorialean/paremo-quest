@@ -20,6 +20,45 @@
     --pq-radius-card: 16px;
     --pq-radius-button: 14px;
     --pq-card-padding: 16px;
+
+    /* Safe-area iOS (вырез/жест-бар), чтобы контент не уезжал под края. */
+    --pq-safe-bottom: env(safe-area-inset-bottom, 0px);
+    --pq-safe-top: env(safe-area-inset-top, 0px);
+}
+
+/* ---------------------------------------------------- iOS WKWebView ---- */
+/*
+ * iOS Safari/WKWebView теряет тап на неинтерактивных на вид элементах и
+ * применяет 300 мс задержку двойного тапа. touch-action: manipulation
+ * убирает задержку, cursor: pointer включает click-эмуляцию, а
+ * -webkit-tap-highlight-color убирает серую вспышку.
+ */
+button,
+[role='button'],
+.vkuiButton,
+.vkuiTappable,
+.vkuiTabbarItem,
+.vkuiCell,
+.vkuiSimpleCell {
+    /* stylelint-disable-next-line */
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* Любые «пустые» обёртки не должны перехватывать тапы. */
+.pq-hero,
+.pq-card,
+.pq-success {
+    position: relative;
+    z-index: 0;
+}
+
+/* Корень приложения занимает весь экран и корректно учитывает safe-area. */
+.vkui__root {
+    min-height: 100%;
+    padding-bottom: var(--pq-safe-bottom);
+    box-sizing: border-box;
 }
 
 /* ---------------------------------------------------------------- LIGHT ---- */
