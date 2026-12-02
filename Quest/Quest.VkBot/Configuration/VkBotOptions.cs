@@ -14,4 +14,7 @@ public sealed class VkBotOptions
 
     /// <summary>Базовый URL Mini App (для построения ссылок из QR-токенов); из конфигурации, не из кода.</summary>
     public string MiniAppUrl { get; set; } = null!;
+
+    /// <summary>ID приложения VK — для построения QR-ссылок вида https://vk.com/app{AppId}#qr=...</summary>
+    public int AppId { get; set; }
 }

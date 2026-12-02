@@ -53,6 +53,8 @@ services:
       Jwt__Lifetime: ${JWT_LIFETIME:-12:00:00}
 
       # Секреты бота сообщества (Callback API).
+      # AppId нужен для QR-ссылок https://vk.com/app{AppId}#qr=...
+      VkBot__AppId: ${VK_APP_ID:?Задайте VK_APP_ID}
       VkBot__GroupId: ${VKBOT_GROUP_ID:?Задайте VKBOT_GROUP_ID}
       VkBot__CallbackSecret: ${VKBOT_CALLBACK_SECRET:?Задайте VKBOT_CALLBACK_SECRET}
       VkBot__ConfirmationCode: ${VKBOT_CONFIRMATION_CODE:?Задайте VKBOT_CONFIRMATION_CODE}

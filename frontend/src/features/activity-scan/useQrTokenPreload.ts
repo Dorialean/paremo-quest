@@ -21,6 +21,16 @@ export function useQrTokenPreload(): void {
                 const url = new URL(window.location.href);
                 url.searchParams.delete('qr');
                 url.searchParams.delete('qrToken');
+
+                // Убираем qr и из hash (#qr=...), оставляя остальную часть hash.
+                const rawHash = window.location.hash.replace(/^#/, '');
+                if (rawHash) {
+                    const hashParams = new URLSearchParams(rawHash.startsWith('?') ? rawHash.slice(1) : rawHash);
+                    hashParams.delete('qr');
+                    hashParams.delete('qrToken');
+                    url.hash = hashParams.toString();
+                }
+
                 window.history.replaceState({}, '', url.toString());
             } catch {
                 // игнорируем

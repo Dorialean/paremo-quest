@@ -521,7 +521,6 @@ public sealed class BotUpdateHandler(
             .Where(a => a.ZoneId == zoneId.Value && a.Enabled)
             .ToListAsync(ct);
 
-        var miniAppUrl = options.Value.MiniAppUrl;
         var sent = 0;
         foreach (var activity in activities)
         {
@@ -531,7 +530,7 @@ public sealed class BotUpdateHandler(
                 continue;
             }
 
-            var link = QrImageService.BuildMiniAppQrLink(miniAppUrl, qr.Token);
+            var link = QrImageService.BuildMiniAppQrLink(options.Value.AppId, qr.Token);
             var qrBytes = QrImageService.GeneratePng(link);
             var caption = $"{activity.Name}\nБаллы: {activity.Points}";
             await messages.SendPhotoAsync(vkUserId, caption, qrBytes, $"qr_{activity.Id}.png", BotKeyboards.ZoneStaffMenu(), ct);
@@ -769,7 +768,7 @@ public sealed class BotUpdateHandler(
     private async Task ExecuteQrAsync(long vkUserId, Func<Task<QrCodeViewDto>> create, CancellationToken ct)
     {
         var qr = await create();
-        var link = QrImageService.BuildMiniAppQrLink(options.Value.MiniAppUrl, qr.Token);
+        var link = QrImageService.BuildMiniAppQrLink(options.Value.AppId, qr.Token);
         var bytes = QrImageService.GeneratePng(link);
         await messages.SendPhotoAsync(vkUserId, $"{qr.ActivityName}: QR-код", bytes, $"qr_{qr.QrCodeId}.png", BotKeyboards.ActivitiesMenu(), ct);
     }

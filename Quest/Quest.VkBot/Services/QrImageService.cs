@@ -14,10 +14,15 @@ public static class QrImageService
         return png.GetGraphic(10);
     }
 
-    /// <summary>Строит ссылку Mini App с параметром qr: <c>{miniAppUrl}?qr={token}</c>.</summary>
-    public static string BuildMiniAppQrLink(string miniAppUrl, string token)
+    /// <summary>
+    /// Строит ссылку на Mini App для QR. По документации VK параметры запуска
+    /// (vk_user_id, sign, ...) добавляются только при открытии через VK, поэтому
+    /// QR должен вести на <c>https://vk.com/app{appId}#qr={token}</c>, а не на голый домен.
+    /// Токен кладём в hash (<c>#qr=</c>) — VK сохраняет hash при запуске приложения.
+    /// </summary>
+    public static string BuildMiniAppQrLink(int appId, string token)
     {
-        var baseUrl = miniAppUrl.TrimEnd('/');
-        return $"{baseUrl}?qr={Uri.EscapeDataString(token)}";
+        var tokenPart = Uri.EscapeDataString(token);
+        return $"https://vk.com/app{appId}#qr={tokenPart}";
     }
 }
