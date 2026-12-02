@@ -139,8 +139,13 @@ function Main() {
                             <View id="tasks" activePanel="tasks" {...NO_ANIMATED_VIEW_PROPS}>
                                 <Panel id="tasks">
                                     <PanelHeader>ParemoQuest</PanelHeader>
-                                    {isFirstLaunch ? <Onboarding onStart={completeOnboarding} /> : null}
-                                    <DashboardPanel />
+                                    {/* Пока онбординг не пройден — показываем ТОЛЬКО его,
+                                        без Hero-блока с балансом, чтобы не было двух экранов сразу. */}
+                                    {isFirstLaunch ? (
+                                        <Onboarding onStart={completeOnboarding} />
+                                    ) : (
+                                        <DashboardPanel />
+                                    )}
                                 </Panel>
                             </View>
 

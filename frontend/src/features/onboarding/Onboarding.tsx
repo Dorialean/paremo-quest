@@ -21,8 +21,8 @@ export function Onboarding({ onStart }: OnboardingProps) {
             </Group>
             <Group description="Как это работает">
                 <SimpleCell multiline>
-                    Сканируйте QR-коды активностей из Telegram-бота или спрашивайте у сотрудников, чтобы
-                    получать баллы за участие.
+                    Сканируйте QR-коды активностей — в приложении или у сотрудников зон, — чтобы получать
+                    баллы за участие.
                 </SimpleCell>
                 <SimpleCell multiline>
                     Накапливайте баллы и следите за прогрессом в разделе «Задания».
