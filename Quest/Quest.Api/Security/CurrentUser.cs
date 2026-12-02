@@ -16,14 +16,33 @@ public sealed class HttpCurrentUser : ICurrentUser
 
     public HttpCurrentUser(IHttpContextAccessor accessor) => _httpContextAccessor = accessor;
 
-    public int UserId => ReadInt("sub");
+    // Важно: JwtBearer по умолчанию включает MapInboundClaims и переименовывает
+    // "sub" в ClaimTypes.NameIdentifier. Поэтому ищем оба варианта, иначе UserId == 0.
+    public int UserId => ReadInt("sub", System.Security.Claims.ClaimTypes.NameIdentifier);
 
     public long VkUserId => ReadLong("vk_user_id");
 
-    private string? GetClaim(string type) =>
-        _httpContextAccessor.HttpContext?.User?.FindFirst(type)?.Value;
+    private string? GetClaim(params string[] types)
+    {
+        var user = _httpContextAccessor.HttpContext?.User;
+        if (user is null)
+        {
+            return null;
+        }
 
-    private int ReadInt(string type) => int.TryParse(GetClaim(type), out var v) ? v : 0;
+        foreach (var type in types)
+        {
+            var value = user.FindFirst(type)?.Value;
+            if (!string.IsNullOrEmpty(value))
+            {
+                return value;
+            }
+        }
 
-    private long ReadLong(string type) => long.TryParse(GetClaim(type), out var v) ? v : 0;
+        return null;
+    }
+
+    private int ReadInt(params string[] types) => int.TryParse(GetClaim(types), out var v) ? v : 0;
+
+    private long ReadLong(params string[] types) => long.TryParse(GetClaim(types), out var v) ? v : 0;
 }
