@@ -33,6 +33,16 @@ public sealed class ProductService(QuestContext context, IClock clock) : IProduc
                 .ToListAsync(cancellationToken))
             .ToHashSet();
 
+        // Типы товаров, которые пользователь уже получил (выдача Issued). На каждый тип —
+        // не более одного подарка: значок, браслет, фигурка и т.д. по одному разу.
+        var issuedTypeIds = (await context.Issuances
+                .AsNoTracking()
+                .Where(i => i.UserId == userId && i.Status == IssuanceStatus.Issued)
+                .Select(i => i.Product.ProductTypeId)
+                .Distinct()
+                .ToListAsync(cancellationToken))
+            .ToHashSet();
+
         // Активная бронь пользователя — он уже «держить» один подарок.
         var activeReservation = await context.Reservations
             .AsNoTracking()
@@ -46,7 +56,7 @@ public sealed class ProductService(QuestContext context, IClock clock) : IProduc
         var result = new List<ProductDto>(products.Count);
         foreach (var product in products)
         {
-            if (user.PrizeIssued)
+            if (issuedTypeIds.Contains(product.ProductTypeId))
             {
                 result.Add(ToDto(product, ProductAvailability.PrizeAlreadyIssued));
                 continue;

@@ -80,6 +80,8 @@ public sealed class IssuanceService(
             // Повторно блокируем резервацию и проверяем внутри транзакции.
             var locked = await context.Reservations
                 .Include(r => r.DailyStock)
+                .ThenInclude(d => d.Product)
+                .ThenInclude(p => p.ProductType)
                 .Include(r => r.User)
                 .FirstOrDefaultAsync(r => r.Id == reservation.Id, cancellationToken);
 
@@ -103,18 +105,35 @@ public sealed class IssuanceService(
                 return new IssueConfirmOutcome(false, "Бронь истекла.", locked.DailyStock.ProductId, locked.DailyStock.Product.Name);
             }
 
-            var alreadyIssued = await context.Issuances
-                .AnyAsync(i => i.UserId == locked.UserId && i.Status == IssuanceStatus.Issued, cancellationToken);
-            if (alreadyIssued)
+            var productTypeId = locked.DailyStock.Product.ProductTypeId;
+
+            // На каждый тип товара — не более одного подарка.
+            var alreadyIssuedThisType = await context.Issuances
+                .AnyAsync(i => i.UserId == locked.UserId
+                               && i.Status == IssuanceStatus.Issued
+                               && i.Product.ProductTypeId == productTypeId,
+                    cancellationToken);
+            if (alreadyIssuedThisType)
             {
                 // Штатный бизнес-результат, а не ошибка. Транзакцию завершаем коммитом
                 // (изменений нет) и возвращаем понятный ответ вместо исключения —
                 // иначе бот показывал бы «Произошла ошибка» и затем падал на Rollback
                 // уже завершённой транзакции.
                 await transaction.CommitAsync(cancellationToken);
-                return new IssueConfirmOutcome(false, "Пользователь уже получил приз.",
+                return new IssueConfirmOutcome(false, "Подарок этого типа уже получен.",
                     locked.DailyStock.ProductId, locked.DailyStock.Product.Name);
             }
+
+            // Списываем баллы за подарок (цена = RequiredLevel типа товара).
+            var price = locked.DailyStock.Product.ProductType.RequiredLevel;
+            if (locked.User.Balance < price)
+            {
+                await transaction.CommitAsync(cancellationToken);
+                return new IssueConfirmOutcome(false, "Недостаточно баллов для выдачи.",
+                    locked.DailyStock.ProductId, locked.DailyStock.Product.Name);
+            }
+
+            locked.User.Balance -= price;
 
             var issuance = new Issuance
             {
@@ -239,6 +258,8 @@ public sealed class IssuanceService(
             var issuance = await context.Issuances
                 .Include(i => i.Reservation)
                 .ThenInclude(r => r.DailyStock)
+                .ThenInclude(d => d.Product)
+                .ThenInclude(p => p.ProductType)
                 .Include(i => i.User)
                 .FirstOrDefaultAsync(i => i.Id == issuanceId, cancellationToken)
                 ?? throw new NotFoundException(nameof(Issuance), issuanceId);
@@ -271,6 +292,10 @@ public sealed class IssuanceService(
             }
 
             var user = issuance.User;
+
+            // Возвращаем списанные за подарок баллы (цена = RequiredLevel типа товара).
+            user.Balance += issuance.Reservation.DailyStock.Product.ProductType.RequiredLevel;
+
             var hasOtherActiveIssuance = await context.Issuances
                 .AnyAsync(i => i.UserId == user.Id && i.Id != issuance.Id && i.Status == IssuanceStatus.Issued, cancellationToken);
             if (!hasOtherActiveIssuance)

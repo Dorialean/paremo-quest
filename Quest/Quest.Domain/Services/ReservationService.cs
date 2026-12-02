@@ -34,10 +34,17 @@ public sealed class ReservationService(
                 .FromSqlInterpolated($"""SELECT * FROM "Users" WHERE "Id" = {userId} FOR UPDATE""")
                 .SingleAsync(cancellationToken);
 
-            if (user.PrizeIssued)
+            // На каждый тип товара — не более одного подарка. Проверяем именно этот тип,
+            // а не глобальный флаг PrizeIssued (иначе значок блокировал бы браслет и т.д.).
+            var alreadyIssuedThisType = await context.Issuances
+                .AnyAsync(i => i.UserId == userId
+                               && i.Status == IssuanceStatus.Issued
+                               && i.Product.ProductTypeId == product.ProductTypeId,
+                    cancellationToken);
+            if (alreadyIssuedThisType)
             {
                 await transaction.CommitAsync(cancellationToken);
-                throw new DomainException("Вы уже получили подарок.", "prize_already_issued");
+                throw new DomainException("Подарок этого типа уже получен.", "prize_already_issued");
             }
 
             // Ленивое истечение просроченных активных броней пользователя ДО проверки «уже активна».
