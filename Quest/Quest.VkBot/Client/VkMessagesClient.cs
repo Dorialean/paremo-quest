@@ -31,7 +31,7 @@ public sealed class VkMessagesClient : IVkMessagesClient
         {
             ["peer_id"] = peerId.ToString(),
             ["message"] = text,
-            ["random_id"] = Guid.NewGuid().ToString("N")
+            ["random_id"] = NewRandomId()
         };
 
         if (keyboard is not null)
@@ -82,7 +82,7 @@ public sealed class VkMessagesClient : IVkMessagesClient
             ["peer_id"] = peerId.ToString(),
             ["message"] = text,
             ["attachment"] = attachment,
-            ["random_id"] = Guid.NewGuid().ToString("N")
+            ["random_id"] = NewRandomId()
         };
 
         if (keyboard is not null)
@@ -157,6 +157,14 @@ public sealed class VkMessagesClient : IVkMessagesClient
         var doc = JsonDocument.Parse(body);
         EnsureNoError(doc);
         return doc;
+    }
+
+    /// <summary>VK требует random_id как целое (int32), не строку-GUID. Ноль недопустим —
+    /// генерируем ненулевое положительное значение в диапазоне int32.</summary>
+    private static string NewRandomId()
+    {
+        var value = Random.Shared.Next(1, int.MaxValue);
+        return value.ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
 
     private (string Uri, FormUrlEncodedContent Form) BuildRequest(string method, Dictionary<string, string> parameters)
