@@ -410,7 +410,7 @@ namespace Quest.Dal.Migrations
                             Date = new DateOnly(2026, 12, 3),
                             Issued = 0,
                             ProductId = 1,
-                            Quota = 750,
+                            Quota = 650,
                             Reserved = 0
                         },
                         new
@@ -428,7 +428,7 @@ namespace Quest.Dal.Migrations
                             Date = new DateOnly(2026, 12, 3),
                             Issued = 0,
                             ProductId = 3,
-                            Quota = 500,
+                            Quota = 450,
                             Reserved = 0
                         },
                         new
@@ -464,7 +464,7 @@ namespace Quest.Dal.Migrations
                             Date = new DateOnly(2026, 12, 4),
                             Issued = 0,
                             ProductId = 1,
-                            Quota = 750,
+                            Quota = 650,
                             Reserved = 0
                         },
                         new
@@ -482,7 +482,7 @@ namespace Quest.Dal.Migrations
                             Date = new DateOnly(2026, 12, 4),
                             Issued = 0,
                             ProductId = 3,
-                            Quota = 500,
+                            Quota = 450,
                             Reserved = 0
                         },
                         new
@@ -518,7 +518,7 @@ namespace Quest.Dal.Migrations
                             Date = new DateOnly(2026, 12, 5),
                             Issued = 0,
                             ProductId = 1,
-                            Quota = 750,
+                            Quota = 650,
                             Reserved = 0
                         },
                         new
@@ -536,7 +536,7 @@ namespace Quest.Dal.Migrations
                             Date = new DateOnly(2026, 12, 5),
                             Issued = 0,
                             ProductId = 3,
-                            Quota = 500,
+                            Quota = 450,
                             Reserved = 0
                         },
                         new
@@ -572,7 +572,7 @@ namespace Quest.Dal.Migrations
                             Date = new DateOnly(2026, 12, 6),
                             Issued = 0,
                             ProductId = 1,
-                            Quota = 750,
+                            Quota = 650,
                             Reserved = 0
                         },
                         new
@@ -590,7 +590,7 @@ namespace Quest.Dal.Migrations
                             Date = new DateOnly(2026, 12, 6),
                             Issued = 0,
                             ProductId = 3,
-                            Quota = 500,
+                            Quota = 450,
                             Reserved = 0
                         },
                         new
