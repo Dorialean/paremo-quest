@@ -4,7 +4,7 @@ namespace Quest.Domain.Services;
 
 public interface IReservationService
 {
-    /// <summary>Создаёт бронь на 15 минут атомарно (безопасно даже для последней единицы).
+    /// <summary>Создаёт бронь на 1 час атомарно (безопасно даже для последней единицы).
     /// Возвращает null, если бронь создать нельзя (уровень, приз уже получен, нет остатка).</summary>
     Task<ReservationDto?> CreateReservationAsync(
         int userId,

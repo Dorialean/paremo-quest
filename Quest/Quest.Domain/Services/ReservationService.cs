@@ -13,7 +13,7 @@ public sealed class ReservationService(
     IClock clock,
     IAuditService audit) : IReservationService
 {
-    private static readonly TimeSpan ReservationTtl = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan ReservationTtl = TimeSpan.FromHours(1);
 
     public async Task<ReservationDto?> CreateReservationAsync(int userId, int productId, CancellationToken cancellationToken = default)
     {
