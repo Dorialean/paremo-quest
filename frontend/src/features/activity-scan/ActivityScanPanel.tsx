@@ -1,24 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Group, Placeholder, Spinner } from '@vkontakte/vkui';
+import { Button, Group, Placeholder, Snackbar, Spinner } from '@vkontakte/vkui';
 import { scanActivity } from '../../api/activities';
 import type { ApiError, ScanQrResponse } from '../../api/types';
 import { pluralPoints } from '../../shared/format';
 import { scanOutcomeTitle, scanStatusText } from '../../shared/statusText';
-import { clearQrToken, readQrToken } from './qrToken';
+import { openCodeReader } from '../../vk/bridge';
+import { clearQrToken, readQrToken, storeQrToken, tokenFromScannedText } from './qrToken';
 
 type ScanPhase = 'idle' | 'scanning' | 'done' | 'network-error';
 
 /**
- * Автоматический скан задания после авторизации. Если на старте приложения
- * был qrToken (из URL), отправляем его без дополнительной кнопки. При сетевой
- * ошибке токен НЕ удаляем и показываем «Повторить». Гонку на ремаунте
- * предотвращаем через AbortController и очистку токена только после успеха.
+ * Скан задания. Работает в двух режимах:
+ * 1) Автоматический — при старте из deep-link (?qr=...) токен уже есть в URL,
+ *    после авторизации отправляем его без действий пользователя.
+ * 2) Ручной — кнопка «Сканировать QR-код» открывает НАТИВНЫЙ сканер VK
+ *    (VKWebAppOpenCodeReader) поверх приложения. Пользователь не покидает
+ *    Mini App, что обходит проблему редиректа m.vk.ru/... на Android.
  */
 export function ActivityScanPanel() {
     const [phase, setPhase] = useState<ScanPhase>('idle');
     const [pendingToken, setPendingToken] = useState<string | null>(null);
     const [result, setResult] = useState<ScanQrResponse | null>(null);
     const [error, setError] = useState<ApiError | null>(null);
+    const [reading, setReading] = useState(false);
+    const [notice, setNotice] = useState<string | null>(null);
     const abortRef = useRef<AbortController | null>(null);
 
     const runScan = useCallback(async (token: string) => {
@@ -76,8 +81,61 @@ export function ActivityScanPanel() {
         }
     }, [pendingToken, runScan]);
 
+    /** Открывает нативный сканер VK и сразу отправляет считанный токен. */
+    const handleScan = useCallback(async () => {
+        if (reading) return;
+        setReading(true);
+        setNotice(null);
+        try {
+            const scanned = await openCodeReader();
+            if (scanned === null) {
+                // Пользователь отменил или сканер недоступен вне клиента VK.
+                setNotice('Сканер недоступен. Откройте приложение в клиенте ВКонтакте.');
+                return;
+            }
+
+            const token = tokenFromScannedText(scanned);
+            if (!token) {
+                setNotice('В этом QR-коде нет кода задания.');
+                return;
+            }
+
+            setPendingToken(token);
+            storeQrToken(token);
+            void runScan(token);
+        } catch {
+            setNotice('Не удалось открыть сканер. Попробуйте ещё раз.');
+        } finally {
+            setReading(false);
+        }
+    }, [reading, runScan]);
+
+    const closeNotice = useCallback(() => setNotice(null), []);
+
+    const scanButton = (label: string) => (
+        <Button size="l" loading={reading} disabled={reading} onClick={() => void handleScan()}>
+            {label}
+        </Button>
+    );
+
+    const snackbar = notice ? (
+        <Snackbar onClose={closeNotice} layout="vertical">
+            {notice}
+        </Snackbar>
+    ) : null;
+
     if (phase === 'idle') {
-        return null;
+        return (
+            <Group>
+                <Placeholder
+                    header="Сканируйте QR-код задания"
+                    action={scanButton('Сканировать QR-код')}
+                >
+                    Наведите камеру на QR-код в зоне активности, чтобы получить баллы.
+                </Placeholder>
+                {snackbar}
+            </Group>
+        );
     }
 
     if (phase === 'scanning') {
@@ -99,13 +157,19 @@ export function ActivityScanPanel() {
                 <Placeholder
                     header="Не удалось обработать QR"
                     action={
-                        <Button size="l" onClick={handleRetry}>
-                            Повторить
-                        </Button>
+                        <div style={{ display: 'flex', gap: 8 }}>
+                            <Button size="l" mode="secondary" onClick={() => void handleScan()}>
+                                Сканировать снова
+                            </Button>
+                            <Button size="l" onClick={handleRetry}>
+                                Повторить
+                            </Button>
+                        </div>
                     }
                 >
                     {error ? error.message : 'Проверьте соединение.'}
                 </Placeholder>
+                {snackbar}
             </Group>
         );
     }
@@ -113,7 +177,7 @@ export function ActivityScanPanel() {
     if (phase === 'done' && result) {
         return (
             <Group>
-                <Placeholder header={scanOutcomeTitle(result.status)}>
+                <Placeholder header={scanOutcomeTitle(result.status)} action={scanButton('Сканировать ещё')}>
                     <div>{scanStatusText(result.status, result.pointsAwarded)}</div>
                     {result.success && result.pointsAwarded > 0 ? (
                         <div style={{ marginTop: 8 }}>
@@ -121,6 +185,7 @@ export function ActivityScanPanel() {
                         </div>
                     ) : null}
                 </Placeholder>
+                {snackbar}
             </Group>
         );
     }

@@ -25,6 +25,11 @@ type RawGetLaunchParamsResponse = {
     [key: string]: unknown;
 };
 
+type RawCodeReaderResponse = {
+    code_data?: string;
+    [key: string]: unknown;
+};
+
 /** Вызывается при старте приложения, подготавливает VK Bridge. */
 export async function initVkBridge(): Promise<void> {
     await bridge.send('VKWebAppInit');
@@ -45,6 +50,46 @@ export async function getLaunchParams(): Promise<LaunchParams> {
         areNotificationsEnabled: boolOr(data?.are_notifications_enabled),
         isFavorite: boolOr(data?.is_favorite),
     };
+}
+
+/**
+ * Открывает нативный QR-сканер VK поверх Mini App и возвращает считанную строку.
+ *
+ * Преимущество перед deep-link: пользователь не покидает приложение, и мы
+ * гарантированно получаем содержимое QR в JS (без редиректов m.vk.ru/...,
+ * которые ломают запуск Mini App на Android из контекста «историй»).
+ *
+ * Возвращает `null`, если пользователь закрыл сканер или приложение
+ * запущено вне клиента VK (метод недоступен). Прочие ошибки пробрасываются.
+ */
+export async function openCodeReader(): Promise<string | null> {
+    try {
+        const data = (await bridge.send('VKWebAppOpenCodeReader')) as RawCodeReaderResponse;
+        const code = typeof data?.code_data === 'string' ? data.code_data.trim() : '';
+        return code !== '' ? code : null;
+    } catch (error) {
+        // Вне клиента VK Bridge отвечает ошибкой "Client is not supported"
+        // (или пользователь отменил ввод). Оба случая = «кода нет».
+        if (isReaderCancelledOrUnsupported(error)) {
+            return null;
+        }
+        throw error;
+    }
+}
+
+function isReaderCancelledOrUnsupported(error: unknown): boolean {
+    if (error == null) {
+        return true;
+    }
+    const message =
+        typeof error === 'string'
+            ? error
+            : typeof error === 'object' && 'error_data' in error
+                ? JSON.stringify(error)
+                : '';
+    // VK Bridge отдаёт error_type: 'client_error' + error_data.error_code,
+    // но точный код зависит от платформы — матчим по подстрокам.
+    return /not supported|cancel|closed|client is not/i.test(message);
 }
 
 /**

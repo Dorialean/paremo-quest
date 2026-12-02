@@ -37,6 +37,65 @@ export function extractQrTokenFromUrl(): string | null {
     return null;
 }
 
+/** Токен задания — 32 hex-символа (как в seed-миграции QrCodes.Token). */
+const TOKEN_PATTERN = /^[0-9a-fA-F]{32}$/;
+
+/**
+ * Извлекает qrToken из произвольной строки, считанной сканером VK
+ * (`VKWebAppOpenCodeReader`) или иным способом.
+ *
+ * Поддерживаемые форматы:
+ * - чистый токен: `33bff03a6257461db9c28301e6896d38`;
+ * - ссылка с query: `https://vk.ru/app...?qr=<token>`;
+ * - ссылка с hash: `https://vk.com/app...#qr=<token>`;
+ * - параметр `qrToken` как синоним.
+ *
+ * Возвращает `null`, если токен не найден или строка не похожа на токен.
+ */
+export function tokenFromScannedText(rawText: string): string | null {
+    const text = rawText.trim();
+    if (text === '') {
+        return null;
+    }
+
+    // 1) Голый токен.
+    if (TOKEN_PATTERN.test(text)) {
+        return text;
+    }
+
+    // 2) Query-параметры (в т.ч. внутри URL).
+    try {
+        const url = new URL(text);
+        const candidate =
+            url.searchParams.get('qr') ?? url.searchParams.get('qrToken');
+        if (candidate && TOKEN_PATTERN.test(candidate.trim())) {
+            return candidate.trim();
+        }
+
+        // 3) Hash вида "#qr=<token>" или "#?qr=<token>".
+        const rawHash = url.hash.replace(/^#/, '');
+        if (rawHash) {
+            const hashParams = new URLSearchParams(
+                rawHash.startsWith('?') ? rawHash.slice(1) : rawHash,
+            );
+            const hashValue = hashParams.get('qr') ?? hashParams.get('qrToken');
+            if (hashValue && TOKEN_PATTERN.test(hashValue.trim())) {
+                return hashValue.trim();
+            }
+        }
+    } catch {
+        // Не URL — ниже пробуем разобрать как пары ключ=значение.
+    }
+
+    // 4) Строка без схемы, но с параметрами: "vk.ru/app1?qr=<token>" / "#qr=<token>".
+    const match = /[?&#]qr(?:Token)?=([0-9a-fA-F]{32})/.exec(text);
+    if (match?.[1]) {
+        return match[1];
+    }
+
+    return null;
+}
+
 /** Сохраняет отложенный токен в sessionStorage. */
 export function storeQrToken(token: string): void {
     try {
