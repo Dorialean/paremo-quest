@@ -234,6 +234,24 @@ button,
     color: var(--vkui--color_text_secondary);
 }
 
+/* Ссылка «Перейти» в карточке задания (например, подписка в MAX). */
+.pq-task__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--vkui--color_text_accent);
+    text-decoration: none;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.pq-task__link:hover {
+    text-decoration: underline;
+}
+
 /* Активная вкладка таббара — фирменный фиолетовый. */
 .pq-tabbar .vkuiTabbarItem--selected {
     color: var(--vkui--color_text_accent) !important;

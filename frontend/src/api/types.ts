@@ -73,6 +73,19 @@ export interface ScanQrResponse {
     activityName: string | null;
 }
 
+/** Элемент списка `GET /api/activities` — доступное (невыполненное) задание. */
+export interface ActivityListItemResponse {
+    id: number;
+    name: string;
+    /** Зона/локация проведения; может отсутствовать. */
+    location: string | null;
+    points: number;
+    /** Стабильный код типа активности (single, claw, purchase, photo). */
+    activityTypeCode: string;
+    /** Внешняя ссылка, если задание требует перехода (например, MAX). */
+    linkUrl: string | null;
+}
+
 /** Элемент каталога `GET /api/products`. */
 export interface ProductResponse {
     id: number;

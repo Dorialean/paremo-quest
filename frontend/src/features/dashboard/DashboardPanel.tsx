@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Group, Placeholder } from '@vkontakte/vkui';
 import { Icon24HistoryBackwardOutline, Icon24StarsOutline } from '@vkontakte/icons';
 import { formatDateTime, pluralPoints } from '../../shared/format';
@@ -6,20 +6,24 @@ import { apiErrorText } from '../../shared/statusText';
 import { usePlayer } from '../player/PlayerProvider';
 import { useScan } from '../activity-scan/ScanProvider';
 import { HeroBalance } from './HeroBalance';
+import { AvailableTasks } from './AvailableTasks';
 import { ScanOverlay } from '../activity-scan/ScanOverlay';
 
 /**
- * Главный экран «Задания»: Hero-блок с балансом, результат последнего скана
- * и история начислений карточками.
+ * Главный экран «Задания»: Hero-блок с балансом, результат последнего скана,
+ * список доступных заданий и история начислений.
  */
 export function DashboardPanel() {
     const { state, player, error, reload } = usePlayer();
-    const { phase, result } = useScan();
+    const { phase, result, scan } = useScan();
+    const [tasksReloadKey, setTasksReloadKey] = useState(0);
 
-    // После успешного сканирования обновляем баланс/историю.
+    // После успешного сканирования обновляем баланс, историю и список заданий,
+    // чтобы выполненное задание сразу исчезло из «Доступных».
     useEffect(() => {
         if (phase === 'done' && result?.success) {
             reload();
+            setTasksReloadKey((prev) => prev + 1);
         }
     }, [phase, result, reload]);
 
@@ -47,6 +51,12 @@ export function DashboardPanel() {
         <Group className="pq-clean pq-screen">
             <HeroBalance />
             <ScanOverlay />
+
+            <div style={{ marginTop: 20, marginBottom: 8, fontWeight: 600, fontSize: 17 }}>
+                Доступные задания
+            </div>
+
+            <AvailableTasks reloadKey={tasksReloadKey} onScan={() => void scan()} />
 
             <div style={{ marginTop: 20, marginBottom: 8, fontWeight: 600, fontSize: 17 }}>
                 История начислений

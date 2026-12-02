@@ -17,6 +17,7 @@ export const endpoints = {
     },
     activities: {
         scan: buildUrl('/api/activities/scan'),
+        available: buildUrl('/api/activities'),
     },
     products: {
         getAll: buildUrl('/api/products'),

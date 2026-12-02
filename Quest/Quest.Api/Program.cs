@@ -91,6 +91,7 @@ services.AddScoped<IVkAuthService, VkAuthService>();
 services.AddScoped<IQrService, QrService>();
 services.AddScoped<IUserService, UserService>();
 services.AddScoped<IAccrualService, AccrualService>();
+services.AddScoped<IActivityService, ActivityService>();
 services.AddScoped<IProductService, ProductService>();
 services.AddScoped<IStockService, StockService>();
 services.AddScoped<IReservationService, ReservationService>();
