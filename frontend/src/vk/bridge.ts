@@ -48,15 +48,56 @@ export async function getLaunchParams(): Promise<LaunchParams> {
 }
 
 /**
- * Восстанавливает исходную строку launch params из URL (вне клиента VK, для
- * разработки). Возвращает null, если параметра нет.
+ * Восстанавливает исходную подписанную строку launch params из URL.
+ *
+ * VK в iframe/webview добавляет параметры запуска прямо в query-строку
+ * (`?vk_app_id=...&vk_user_id=...&...&sign=...`) — по отдельности, а не одним
+ * блобом. Поэтому сначала ищем явные блобы, а если их нет — собираем строку из
+ * известных ключей VK (именно те, что бэкенд использует при проверке подписи:
+ * vk_app_id, vk_are_notifications_enabled, vk_is_app_user, vk_language,
+ * vk_platform, vk_ref, vk_ts, vk_user_id + sign).
  */
 export function extractLaunchParamsFromUrl(): string | null {
     if (typeof window === 'undefined') {
         return null;
     }
     const params = new URLSearchParams(window.location.search);
-    return params.get('vk_launch_params') ?? params.get('launch_params');
+
+    // 1) Явные блобы (некоторые режимы VK кладут строку целиком).
+    const blob = params.get('vk_launch_params') ?? params.get('launch_params');
+    if (blob && blob.trim() !== '') {
+        return blob.trim();
+    }
+
+    // 2) Сборка из отдельных параметров VK. Подписываемый набор ключей
+    // (см. VkAuthService.SigningKeys) + sign. Порядок не важен — бэкенд сортирует.
+    const signingKeys = [
+        'vk_app_id',
+        'vk_are_notifications_enabled',
+        'vk_is_app_user',
+        'vk_language',
+        'vk_platform',
+        'vk_ref',
+        'vk_ts',
+        'vk_user_id',
+    ];
+
+    const sign = params.get('sign');
+    const parts: string[] = [];
+    for (const key of signingKeys) {
+        const value = params.get(key);
+        if (value !== null) {
+            parts.push(`${key}=${value}`);
+        }
+    }
+
+    // Без sign и vk_user_id это не валидные параметры запуска.
+    if (!sign || !params.get('vk_user_id')) {
+        return null;
+    }
+
+    parts.push(`sign=${sign}`);
+    return parts.join('&');
 }
 
 function numericOrNull(value: unknown): number | null {
