@@ -98,5 +98,6 @@ public sealed class ProductService(QuestContext context, IClock clock) : IProduc
             product.ProductTypeId,
             product.ProductType.Name,
             product.ProductType.RequiredLevel,
-            availability);
+            availability,
+            product.Images);
 }

@@ -10,4 +10,5 @@ public sealed record ProductDto(
     int ProductTypeId,
     string Category,
     int RequiredLevel,
-    ProductAvailability Availability);
+    ProductAvailability Availability,
+    IReadOnlyList<string> Images);

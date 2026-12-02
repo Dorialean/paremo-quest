@@ -681,6 +681,12 @@ namespace Quest.Dal.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.PrimitiveCollection<string[]>("Images")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasDefaultValueSql("'{}'::text[]");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -710,6 +716,7 @@ namespace Quest.Dal.Migrations
                         new
                         {
                             Id = 1,
+                            Images = new[] { "/gifts/badges/1.jpg", "/gifts/badges/2.jpg", "/gifts/badges/3.jpg", "/gifts/badges/4.jpg", "/gifts/badges/5.jpg", "/gifts/badges/6.jpg" },
                             Name = "Значок",
                             ProductTypeId = 1,
                             Sku = "PIN-01"
@@ -717,6 +724,7 @@ namespace Quest.Dal.Migrations
                         new
                         {
                             Id = 2,
+                            Images = new[] { "/gifts/keychains/1.jpg", "/gifts/keychains/2.jpg", "/gifts/keychains/3.jpg", "/gifts/keychains/4.jpg" },
                             Name = "Брелок",
                             ProductTypeId = 3,
                             Sku = "KEY-01"
@@ -724,6 +732,7 @@ namespace Quest.Dal.Migrations
                         new
                         {
                             Id = 3,
+                            Images = new[] { "/gifts/bracelets/1.jpg", "/gifts/bracelets/2.jpg", "/gifts/bracelets/3.jpg", "/gifts/bracelets/4.jpg" },
                             Name = "Браслет",
                             ProductTypeId = 2,
                             Sku = "BRC-01"
@@ -731,6 +740,7 @@ namespace Quest.Dal.Migrations
                         new
                         {
                             Id = 4,
+                            Images = new string[0],
                             Name = "Картхолдер",
                             ProductTypeId = 4,
                             Sku = "CRD-01"
@@ -738,6 +748,7 @@ namespace Quest.Dal.Migrations
                         new
                         {
                             Id = 5,
+                            Images = new string[0],
                             Name = "Бутылка",
                             ProductTypeId = 4,
                             Sku = "BTL-01"
@@ -745,6 +756,7 @@ namespace Quest.Dal.Migrations
                         new
                         {
                             Id = 6,
+                            Images = new string[0],
                             Name = "Фигурка",
                             ProductTypeId = 4,
                             Sku = "FIG-01"

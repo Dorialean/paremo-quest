@@ -15,6 +15,7 @@ import { pluralPoints } from '../../shared/format';
 import { availabilityText, isAvailable, apiErrorText } from '../../shared/statusText';
 import { usePlayer } from '../player/PlayerProvider';
 import { ReservationFlow } from '../reservation/ReservationFlow';
+import { ProductGallery } from './ProductGallery';
 
 type ListState = 'loading' | 'ready' | 'error';
 
@@ -144,6 +145,8 @@ export function StorePanel() {
                     return (
                         <div className="pq-card" key={product.id}>
                             <div className="pq-card__row">
+                                {/* Компактная иконка слева — оставляем, но она уже не мешает
+                                    галерее: фото идут отдельной лентой ниже. */}
                                 <div className="pq-card__icon">{productIcon(product.sku)}</div>
                                 <div className="pq-card__body">
                                     <div className="pq-card__title">{product.name}</div>
@@ -156,20 +159,10 @@ export function StorePanel() {
                                     {product.requiredLevel} {pluralPoints(product.requiredLevel)}
                                 </div>
                             </div>
-                            {product.photoUrl ? (
-                                <img
-                                    src={product.photoUrl}
-                                    alt={product.name}
-                                    loading="lazy"
-                                    style={{
-                                        width: '100%',
-                                        maxHeight: 180,
-                                        objectFit: 'cover',
-                                        borderRadius: 12,
-                                        marginTop: 12,
-                                    }}
-                                />
-                            ) : null}
+
+                            {/* Галерея вариантов дизайна: тап открывает нативный просмотрщик VK. */}
+                            <ProductGallery images={product.images} name={product.name} />
+
                             <div style={{ marginTop: 12 }}>
                                 <Button
                                     size="l"

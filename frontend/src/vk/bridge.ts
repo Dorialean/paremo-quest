@@ -100,6 +100,28 @@ export async function openCodeReader(): Promise<string | null> {
     return result.status === 'ok' ? result.code : null;
 }
 
+/**
+ * Открывает нативный просмотрщик изображений ВКонтакте (свайпы между фото,
+ * зум пальцами). `images` — полные URL.
+ *
+ * Возвращает `false`, если метод недоступен (вне клиента VK / старая версия),
+ * чтобы вызывающая сторона могла показать запасной вариант.
+ */
+export async function showImages(images: string[], startIndex = 0): Promise<boolean> {
+    if (images.length === 0) {
+        return false;
+    }
+    try {
+        await bridge.send('VKWebAppShowImages', {
+            images,
+            start_index: Math.min(Math.max(startIndex, 0), images.length - 1),
+        });
+        return true;
+    } catch {
+        return false;
+    }
+}
+
 /** Сериализует ошибку VK Bridge в читаемую строку для диагностики. */
 export function describeError(error: unknown): string {
     if (error == null) {

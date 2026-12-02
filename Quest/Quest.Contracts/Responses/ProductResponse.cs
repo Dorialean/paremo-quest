@@ -25,4 +25,6 @@ public sealed record ProductResponse(
     string Sku,
     string Category,
     int RequiredLevel,
-    ProductAvailability Availability);
+    ProductAvailability Availability,
+    /// <summary>Галерея дизайнов (относительные пути). Пустой массив, если нет фото.</summary>
+    IReadOnlyList<string> Images);

@@ -6,7 +6,14 @@ public class Product
 
     public required string Name { get; set; }
 
+    /// <summary>Устаревшее одиночное фото. Оставлено для обратной совместимости.</summary>
     public string? PhotoUrl { get; set; }
+
+    /// <summary>
+    /// Галерея вариантов дизайна (относительные пути вида /gifts/badges/1.jpg).
+    /// Хранится как text[], пустой массив по умолчанию.
+    /// </summary>
+    public string[] Images { get; set; } = [];
 
     public int ProductTypeId { get; set; }
 

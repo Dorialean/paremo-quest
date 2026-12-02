@@ -95,6 +95,8 @@ export interface ProductResponse {
     category: string;
     requiredLevel: number;
     availability: ProductAvailability;
+    /** Галерея вариантов дизайна (относительные пути вида /gifts/badges/1.jpg). */
+    images: string[];
 }
 
 /** Тело `POST /api/reservations`. */

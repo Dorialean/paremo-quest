@@ -14,6 +14,11 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(p => p.Sku).IsRequired().HasMaxLength(50);
         builder.HasIndex(p => p.Sku).IsUnique();
 
+        // Галерея дизайнов: PostgreSQL text[]; пустой массив, а не null.
+        builder.Property(p => p.Images)
+            .HasColumnType("text[]")
+            .HasDefaultValueSql("'{}'::text[]");
+
         builder.HasOne(p => p.ProductType)
             .WithMany(t => t.Products)
             .HasForeignKey(p => p.ProductTypeId)
@@ -21,13 +26,32 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
 
         // 6 призов. ProductTypeId соответствует порогу баллов:
         // 1=Ур.2 (Значок), 2=Ур.6 (Браслет), 3=Ур.7 (Брелок), 4=Ур.8 (Фигурка/Картхолдер/Бутылка).
+        // Галереи указывают на файлы в frontend/public/gifts/<категория>/N.jpg.
+        // Файлы кладёт владелец контента; отсутствующие картинки фронтенд
+        // заменяет иконкой-заглушкой (onError), так что список безопасен.
         builder.HasData(
-            new Product { Id = 1, Name = "Значок", Sku = "PIN-01", ProductTypeId = 1 },
-            new Product { Id = 2, Name = "Брелок", Sku = "KEY-01", ProductTypeId = 3 },
-            new Product { Id = 3, Name = "Браслет", Sku = "BRC-01", ProductTypeId = 2 },
+            new Product
+            {
+                Id = 1, Name = "Значок", Sku = "PIN-01", ProductTypeId = 1,
+                Images = BuildGallery("badges", 6)
+            },
+            new Product
+            {
+                Id = 2, Name = "Брелок", Sku = "KEY-01", ProductTypeId = 3,
+                Images = BuildGallery("keychains", 4)
+            },
+            new Product
+            {
+                Id = 3, Name = "Браслет", Sku = "BRC-01", ProductTypeId = 2,
+                Images = BuildGallery("bracelets", 4)
+            },
             new Product { Id = 4, Name = "Картхолдер", Sku = "CRD-01", ProductTypeId = 4 },
             new Product { Id = 5, Name = "Бутылка", Sku = "BTL-01", ProductTypeId = 4 },
             new Product { Id = 6, Name = "Фигурка", Sku = "FIG-01", ProductTypeId = 4 }
         );
     }
+
+    /// <summary>Пути к файлам галереи: /gifts/{folder}/{1..count}.jpg.</summary>
+    private static string[] BuildGallery(string folder, int count) =>
+        Enumerable.Range(1, count).Select(i => $"/gifts/{folder}/{i}.jpg").ToArray();
 }
