@@ -107,8 +107,13 @@ public sealed class IssuanceService(
                 .AnyAsync(i => i.UserId == locked.UserId && i.Status == IssuanceStatus.Issued, cancellationToken);
             if (alreadyIssued)
             {
+                // Штатный бизнес-результат, а не ошибка. Транзакцию завершаем коммитом
+                // (изменений нет) и возвращаем понятный ответ вместо исключения —
+                // иначе бот показывал бы «Произошла ошибка» и затем падал на Rollback
+                // уже завершённой транзакции.
                 await transaction.CommitAsync(cancellationToken);
-                throw new DomainException("Пользователь уже получил приз.", "reservation_already_processed");
+                return new IssueConfirmOutcome(false, "Пользователь уже получил приз.",
+                    locked.DailyStock.ProductId, locked.DailyStock.Product.Name);
             }
 
             var issuance = new Issuance
