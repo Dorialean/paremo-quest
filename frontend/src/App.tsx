@@ -107,24 +107,23 @@ function Main() {
                     activeStory={activeTab}
                     tabbar={
                         <Tabbar>
+                            {/* Подпись задаётся ТОЛЬКО через children: передача ещё и
+                                `text` дублирует надпись (VKUI рендерит оба слота). */}
                             <TabbarItem
                                 selected={activeTab === 'tasks'}
                                 onClick={() => setActiveTab('tasks')}
-                                text="Задания"
                             >
                                 Задания
                             </TabbarItem>
                             <TabbarItem
                                 selected={activeTab === 'shop'}
                                 onClick={() => setActiveTab('shop')}
-                                text="Магазин"
                             >
                                 Магазин
                             </TabbarItem>
                             <TabbarItem
                                 selected={activeTab === 'rules'}
                                 onClick={() => setActiveTab('rules')}
-                                text="Правила"
                             >
                                 Правила
                             </TabbarItem>

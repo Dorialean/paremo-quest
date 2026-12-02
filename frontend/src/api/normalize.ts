@@ -33,6 +33,7 @@ function isScanQrStatus(value: string): value is ScanQrStatus {
     return (SCAN_STATUS_NAMES as readonly string[]).includes(value);
 }
 
+// Порядок ДОЛЖЕН совпадать с C#-enum ProductAvailability (значение — индекс).
 const AVAILABILITY_NAMES: readonly ProductAvailability[] = [
     'Available',
     'InsufficientPoints',
@@ -40,6 +41,7 @@ const AVAILABILITY_NAMES: readonly ProductAvailability[] = [
     'ActiveReservationExists',
     'PrizeAlreadyIssued',
     'Disabled',
+    'NotStarted',
 ];
 
 const AVAILABILITY_BY_INDEX: Readonly<Record<number, ProductAvailability>> = Object.fromEntries(

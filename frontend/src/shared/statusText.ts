@@ -32,7 +32,9 @@ export function availabilityText(availability: ProductAvailability): string {
         case 'InsufficientPoints':
             return 'Недостаточно баллов';
         case 'OutOfStock':
-            return 'Закончился';
+            return 'Закончился на сегодня';
+        case 'NotStarted':
+            return 'Ещё не началось — выдача с 3 декабря';
         case 'ActiveReservationExists':
             return 'У вас уже есть активная бронь';
         case 'PrizeAlreadyIssued':

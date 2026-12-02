@@ -21,7 +21,9 @@ export type ProductAvailability =
     | 'OutOfStock'
     | 'ActiveReservationExists'
     | 'PrizeAlreadyIssued'
-    | 'Disabled';
+    | 'Disabled'
+    /** Квоты на сегодня нет, но остатки заведены на будущие даты (выдача ещё не началась). */
+    | 'NotStarted';
 
 export interface RegisterRequest {
     launchParams: string;

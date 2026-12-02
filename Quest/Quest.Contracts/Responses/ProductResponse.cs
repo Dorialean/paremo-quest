@@ -7,7 +7,15 @@ public enum ProductAvailability
     OutOfStock,
     ActiveReservationExists,
     PrizeAlreadyIssued,
-    Disabled
+    Disabled,
+
+    /// <summary>
+    /// На сегодня квоты нет, но на будущие даты остатки заведены — выдача ещё
+    /// не началась. Не путать с <see cref="OutOfStock"/> (квота на сегодня
+    /// существует, но исчерпана). Новое значение добавлено В КОНЕЦ, чтобы не
+    /// сдвинуть числовые значения существующих членов (их маппит фронтенд).
+    /// </summary>
+    NotStarted
 }
 
 public sealed record ProductResponse(

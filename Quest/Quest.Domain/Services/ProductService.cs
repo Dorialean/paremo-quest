@@ -22,6 +22,17 @@ public sealed class ProductService(QuestContext context, IClock clock) : IProduc
             .Where(d => d.Date == today)
             .ToDictionaryAsync(d => d.ProductId, cancellationToken);
 
+        // Есть ли остатки на будущие даты: если на сегодня квоты нет, но на
+        // будущее она заведена — выдача ещё не началась (NotStarted),
+        // а не «закончился» (OutOfStock).
+        var productsWithFutureStock = (await context.DailyStocks
+                .AsNoTracking()
+                .Where(d => d.Date > today)
+                .Select(d => d.ProductId)
+                .Distinct()
+                .ToListAsync(cancellationToken))
+            .ToHashSet();
+
         // Активная бронь пользователя — он уже «держить» один подарок.
         var activeReservation = await context.Reservations
             .AsNoTracking()
@@ -55,7 +66,18 @@ public sealed class ProductService(QuestContext context, IClock clock) : IProduc
                 continue;
             }
 
-            if (!stocks.TryGetValue(product.Id, out var stock) || stock.Quota - stock.Reserved - stock.Issued <= 0)
+            if (!stocks.TryGetValue(product.Id, out var stock))
+            {
+                // Квоты на сегодня нет вовсе.
+                result.Add(ToDto(
+                    product,
+                    productsWithFutureStock.Contains(product.Id)
+                        ? ProductAvailability.NotStarted
+                        : ProductAvailability.OutOfStock));
+                continue;
+            }
+
+            if (stock.Quota - stock.Reserved - stock.Issued <= 0)
             {
                 result.Add(ToDto(product, ProductAvailability.OutOfStock));
                 continue;
