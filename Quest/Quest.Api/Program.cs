@@ -30,7 +30,27 @@ services.Configure<ReservationExpirationOptions>(
 services.AddVkBot(builder.Configuration);
 
 var jwt = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>()
-    ?? throw new InvalidOperationException("JWT section is not configured.");
+    ?? new JwtOptions();
+
+// Fail fast: без ключа подписи выдача JWT падает в рантайме (ArgumentNullException в Encoding.GetBytes).
+// Проверяем на старте, чтобы не ловить 500 при регистрации игрока.
+if (string.IsNullOrWhiteSpace(jwt.Issuer)
+    || string.IsNullOrWhiteSpace(jwt.Audience)
+    || string.IsNullOrWhiteSpace(jwt.SigningKey))
+{
+    throw new InvalidOperationException(
+        "JWT is not configured: задайте Jwt__Issuer, Jwt__Audience и Jwt__SigningKey " +
+        "(в .env: JWT_ISSUER, JWT_AUDIENCE, JWT_SIGNING_KEY). SigningKey обязателен.");
+}
+
+if (Encoding.UTF8.GetByteCount(jwt.SigningKey) < 16)
+{
+    throw new InvalidOperationException("Jwt__SigningKey слишком короткий (нужно ≥16 байт, рекомендуется ≥32).");
+}
+
+// Регистрируем опции в DI: без этого IOptions<JwtOptions> в PlayerTokenService
+// возвращал дефолтный объект с SigningKey == null (падение при выдаче токена).
+services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));
 
 // Common
 services.AddSingleton<IClock, SystemClock>();
