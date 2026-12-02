@@ -24,15 +24,6 @@ public sealed class VkBotCallbackController(
     private const string ConfirmationType = "confirmation";
     private const string MessageNewType = "message_new";
 
-    // VK Callback API присылает поля в snake_case (type, group_id, event_id, secret, object).
-    // По умолчанию System.Text.Json сравнивает имена регистрозависимо и без snake_case,
-    // поэтому без этих опций поля не связываются с C#-свойствами (evt.Type == null).
-    private static readonly JsonSerializerOptions CallbackJsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
-        PropertyNameCaseInsensitive = true
-    };
-
     [HttpPost(ApiEndpoints.VkBot.Callback)]
     public async Task<IActionResult> Handle(CancellationToken ct)
     {
@@ -45,7 +36,7 @@ public sealed class VkBotCallbackController(
         VkCallbackEvent? evt;
         try
         {
-            evt = JsonSerializer.Deserialize<VkCallbackEvent>(rawBody, CallbackJsonOptions);
+            evt = JsonSerializer.Deserialize<VkCallbackEvent>(rawBody, VkCallbackEvent.JsonOptions);
         }
         catch (JsonException)
         {

@@ -123,7 +123,10 @@ internal static class VkCallbackEventDeserializer
 {
     public static VkCallbackEvent FromPayload(string payloadJson, string eventType, string eventId)
     {
-        var evt = System.Text.Json.JsonSerializer.Deserialize<VkCallbackEvent>(payloadJson)
+        // Важно: те же snake_case-опции, что и в контроллере. Иначе Object/Type/GroupId
+        // не восстанавливаются из сохранённого payload и обработчик не видит сообщение.
+        var evt = System.Text.Json.JsonSerializer.Deserialize<VkCallbackEvent>(
+                      payloadJson, VkCallbackEvent.JsonOptions)
                   ?? new VkCallbackEvent { PayloadJson = payloadJson };
         evt.Type ??= eventType;
         evt.EventId ??= eventId;

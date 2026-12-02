@@ -6,6 +6,14 @@ namespace Quest.VkBot.Contracts;
 /// держим его в гибкой форме (JsonElement + raw payload), а разбор — на стороне обработчика.</summary>
 public sealed class VkCallbackEvent
 {
+    /// <summary>Опции де/сериализации VK Callback API: VK присылает поля в snake_case
+    /// (type, group_id, event_id, secret, object). Без этого маппинга поля остаются null.</summary>
+    public static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+        PropertyNameCaseInsensitive = true
+    };
+
     /// <summary>Тип события, например "confirmation", "message_new".</summary>
     public string? Type { get; set; }
 
