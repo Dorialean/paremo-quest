@@ -410,7 +410,7 @@ namespace Quest.Dal.Migrations
                             Date = new DateOnly(2026, 12, 3),
                             Issued = 0,
                             ProductId = 1,
-                            Quota = 650,
+                            Quota = 750,
                             Reserved = 0
                         },
                         new
@@ -428,7 +428,7 @@ namespace Quest.Dal.Migrations
                             Date = new DateOnly(2026, 12, 3),
                             Issued = 0,
                             ProductId = 3,
-                            Quota = 450,
+                            Quota = 500,
                             Reserved = 0
                         },
                         new
@@ -461,10 +461,10 @@ namespace Quest.Dal.Migrations
                         new
                         {
                             Id = 7,
-                            Date = new DateOnly(2026, 12, 4),
+                            Date = new DateOnly(2026, 12, 3),
                             Issued = 0,
-                            ProductId = 1,
-                            Quota = 650,
+                            ProductId = 7,
+                            Quota = 500,
                             Reserved = 0
                         },
                         new
@@ -472,8 +472,8 @@ namespace Quest.Dal.Migrations
                             Id = 8,
                             Date = new DateOnly(2026, 12, 4),
                             Issued = 0,
-                            ProductId = 2,
-                            Quota = 350,
+                            ProductId = 1,
+                            Quota = 750,
                             Reserved = 0
                         },
                         new
@@ -481,8 +481,8 @@ namespace Quest.Dal.Migrations
                             Id = 9,
                             Date = new DateOnly(2026, 12, 4),
                             Issued = 0,
-                            ProductId = 3,
-                            Quota = 450,
+                            ProductId = 2,
+                            Quota = 350,
                             Reserved = 0
                         },
                         new
@@ -490,8 +490,8 @@ namespace Quest.Dal.Migrations
                             Id = 10,
                             Date = new DateOnly(2026, 12, 4),
                             Issued = 0,
-                            ProductId = 4,
-                            Quota = 100,
+                            ProductId = 3,
+                            Quota = 500,
                             Reserved = 0
                         },
                         new
@@ -499,13 +499,22 @@ namespace Quest.Dal.Migrations
                             Id = 11,
                             Date = new DateOnly(2026, 12, 4),
                             Issued = 0,
+                            ProductId = 4,
+                            Quota = 100,
+                            Reserved = 0
+                        },
+                        new
+                        {
+                            Id = 12,
+                            Date = new DateOnly(2026, 12, 4),
+                            Issued = 0,
                             ProductId = 5,
                             Quota = 25,
                             Reserved = 0
                         },
                         new
                         {
-                            Id = 12,
+                            Id = 13,
                             Date = new DateOnly(2026, 12, 4),
                             Issued = 0,
                             ProductId = 6,
@@ -514,20 +523,11 @@ namespace Quest.Dal.Migrations
                         },
                         new
                         {
-                            Id = 13,
-                            Date = new DateOnly(2026, 12, 5),
-                            Issued = 0,
-                            ProductId = 1,
-                            Quota = 650,
-                            Reserved = 0
-                        },
-                        new
-                        {
                             Id = 14,
-                            Date = new DateOnly(2026, 12, 5),
+                            Date = new DateOnly(2026, 12, 4),
                             Issued = 0,
-                            ProductId = 2,
-                            Quota = 350,
+                            ProductId = 7,
+                            Quota = 500,
                             Reserved = 0
                         },
                         new
@@ -535,13 +535,31 @@ namespace Quest.Dal.Migrations
                             Id = 15,
                             Date = new DateOnly(2026, 12, 5),
                             Issued = 0,
-                            ProductId = 3,
-                            Quota = 450,
+                            ProductId = 1,
+                            Quota = 750,
                             Reserved = 0
                         },
                         new
                         {
                             Id = 16,
+                            Date = new DateOnly(2026, 12, 5),
+                            Issued = 0,
+                            ProductId = 2,
+                            Quota = 350,
+                            Reserved = 0
+                        },
+                        new
+                        {
+                            Id = 17,
+                            Date = new DateOnly(2026, 12, 5),
+                            Issued = 0,
+                            ProductId = 3,
+                            Quota = 500,
+                            Reserved = 0
+                        },
+                        new
+                        {
+                            Id = 18,
                             Date = new DateOnly(2026, 12, 5),
                             Issued = 0,
                             ProductId = 4,
@@ -550,7 +568,7 @@ namespace Quest.Dal.Migrations
                         },
                         new
                         {
-                            Id = 17,
+                            Id = 19,
                             Date = new DateOnly(2026, 12, 5),
                             Issued = 0,
                             ProductId = 5,
@@ -559,7 +577,7 @@ namespace Quest.Dal.Migrations
                         },
                         new
                         {
-                            Id = 18,
+                            Id = 20,
                             Date = new DateOnly(2026, 12, 5),
                             Issued = 0,
                             ProductId = 6,
@@ -568,16 +586,25 @@ namespace Quest.Dal.Migrations
                         },
                         new
                         {
-                            Id = 19,
-                            Date = new DateOnly(2026, 12, 6),
+                            Id = 21,
+                            Date = new DateOnly(2026, 12, 5),
                             Issued = 0,
-                            ProductId = 1,
-                            Quota = 650,
+                            ProductId = 7,
+                            Quota = 500,
                             Reserved = 0
                         },
                         new
                         {
-                            Id = 20,
+                            Id = 22,
+                            Date = new DateOnly(2026, 12, 6),
+                            Issued = 0,
+                            ProductId = 1,
+                            Quota = 750,
+                            Reserved = 0
+                        },
+                        new
+                        {
+                            Id = 23,
                             Date = new DateOnly(2026, 12, 6),
                             Issued = 0,
                             ProductId = 2,
@@ -586,16 +613,16 @@ namespace Quest.Dal.Migrations
                         },
                         new
                         {
-                            Id = 21,
+                            Id = 24,
                             Date = new DateOnly(2026, 12, 6),
                             Issued = 0,
                             ProductId = 3,
-                            Quota = 450,
+                            Quota = 500,
                             Reserved = 0
                         },
                         new
                         {
-                            Id = 22,
+                            Id = 25,
                             Date = new DateOnly(2026, 12, 6),
                             Issued = 0,
                             ProductId = 4,
@@ -604,7 +631,7 @@ namespace Quest.Dal.Migrations
                         },
                         new
                         {
-                            Id = 23,
+                            Id = 26,
                             Date = new DateOnly(2026, 12, 6),
                             Issued = 0,
                             ProductId = 5,
@@ -613,11 +640,20 @@ namespace Quest.Dal.Migrations
                         },
                         new
                         {
-                            Id = 24,
+                            Id = 27,
                             Date = new DateOnly(2026, 12, 6),
                             Issued = 0,
                             ProductId = 6,
                             Quota = 100,
+                            Reserved = 0
+                        },
+                        new
+                        {
+                            Id = 28,
+                            Date = new DateOnly(2026, 12, 6),
+                            Issued = 0,
+                            ProductId = 7,
+                            Quota = 500,
                             Reserved = 0
                         });
                 });
@@ -742,7 +778,7 @@ namespace Quest.Dal.Migrations
                             Id = 4,
                             Images = new string[0],
                             Name = "Картхолдер",
-                            ProductTypeId = 4,
+                            ProductTypeId = 5,
                             Sku = "CRD-01"
                         },
                         new
@@ -750,7 +786,7 @@ namespace Quest.Dal.Migrations
                             Id = 5,
                             Images = new string[0],
                             Name = "Бутылка",
-                            ProductTypeId = 4,
+                            ProductTypeId = 5,
                             Sku = "BTL-01"
                         },
                         new
@@ -760,6 +796,14 @@ namespace Quest.Dal.Migrations
                             Name = "Фигурка",
                             ProductTypeId = 4,
                             Sku = "FIG-01"
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Images = new[] { "/gifts/popsockets/1.jpg", "/gifts/popsockets/2.jpg", "/gifts/popsockets/3.jpg", "/gifts/popsockets/4.jpg" },
+                            Name = "Попсокет",
+                            ProductTypeId = 6,
+                            Sku = "PPS-01"
                         });
                 });
 
@@ -796,20 +840,32 @@ namespace Quest.Dal.Migrations
                         new
                         {
                             Id = 2,
-                            Name = "Уровень 6",
-                            RequiredLevel = 6
+                            Name = "Уровень 3",
+                            RequiredLevel = 3
                         },
                         new
                         {
                             Id = 3,
-                            Name = "Уровень 7",
-                            RequiredLevel = 7
+                            Name = "Уровень 5",
+                            RequiredLevel = 5
                         },
                         new
                         {
                             Id = 4,
                             Name = "Уровень 8",
                             RequiredLevel = 8
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Name = "Уровень 7",
+                            RequiredLevel = 7
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Name = "Уровень 4",
+                            RequiredLevel = 4
                         });
                 });
 

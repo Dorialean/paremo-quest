@@ -24,8 +24,13 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
             .HasForeignKey(p => p.ProductTypeId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        // 6 призов. ProductTypeId соответствует порогу баллов:
-        // 1=Ур.2 (Значок), 2=Ур.6 (Браслет), 3=Ур.7 (Брелок), 4=Ур.8 (Фигурка/Картхолдер/Бутылка).
+        // Пороги баллов (ProductTypeId -> RequiredLevel):
+        //   1 = 2 балла — Значок
+        //   2 = 3 балла — Браслет
+        //   3 = 5 баллов — Брелок
+        //   4 = 8 баллов — Фигурка
+        //   5 = 7 баллов — Картхолдер, Бутылка
+        //   6 = 4 балла — Попсокет
         // Галереи указывают на файлы в frontend/public/gifts/<категория>/N.jpg.
         // Файлы кладёт владелец контента; отсутствующие картинки фронтенд
         // заменяет иконкой-заглушкой (onError), так что список безопасен.
@@ -45,9 +50,14 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
                 Id = 3, Name = "Браслет", Sku = "BRC-01", ProductTypeId = 2,
                 Images = BuildGallery("bracelets", 4)
             },
-            new Product { Id = 4, Name = "Картхолдер", Sku = "CRD-01", ProductTypeId = 4 },
-            new Product { Id = 5, Name = "Бутылка", Sku = "BTL-01", ProductTypeId = 4 },
-            new Product { Id = 6, Name = "Фигурка", Sku = "FIG-01", ProductTypeId = 4 }
+            new Product { Id = 4, Name = "Картхолдер", Sku = "CRD-01", ProductTypeId = 5 },
+            new Product { Id = 5, Name = "Бутылка", Sku = "BTL-01", ProductTypeId = 5 },
+            new Product { Id = 6, Name = "Фигурка", Sku = "FIG-01", ProductTypeId = 4 },
+            new Product
+            {
+                Id = 7, Name = "Попсокет", Sku = "PPS-01", ProductTypeId = 6,
+                Images = BuildGallery("popsockets", 4)
+            }
         );
     }
 
