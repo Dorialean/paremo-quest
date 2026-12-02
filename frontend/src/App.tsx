@@ -66,7 +66,18 @@ function Main() {
                                     </Button>
                                 }
                             >
-                                {apiErrorText(error)}
+                                <div>{apiErrorText(error)}</div>
+                                {/* Приложение рассчитано на запуск внутри клиента ВКонтакте.
+                                    Вне VK launch params (и подпись) недоступны — подсказываем путь. */}
+                                <div style={{ marginTop: 12 }}>
+                                    Откройте приложение через клиент ВКонтакте, а не через браузер:
+                                    «Сервисы» → ParemoQuest.
+                                </div>
+                                <div style={{ marginTop: 12 }}>
+                                    <a href="https://vk.com/app54935733" target="_blank" rel="noopener noreferrer">
+                                        Открыть приложение во ВКонтакте
+                                    </a>
+                                </div>
                             </Placeholder>
                         </Panel>
                     </View>
