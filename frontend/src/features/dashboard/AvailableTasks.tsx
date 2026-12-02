@@ -113,7 +113,7 @@ export function AvailableTasks({ reloadKey, onScan }: AvailableTasksProps) {
                             {item.description ? (
                                 <div className="pq-card__desc">{item.description}</div>
                             ) : null}
-                            {item.location ? (
+                            {item.location && item.location !== item.name ? (
                                 <div className="pq-card__desc">{item.location}</div>
                             ) : null}
                             {item.linkUrl ? (
