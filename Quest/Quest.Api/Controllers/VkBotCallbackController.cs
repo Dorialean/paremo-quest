@@ -50,16 +50,8 @@ public sealed class VkBotCallbackController(
             return Ok(VkCallbackResponse.Ok);
         }
 
-        // Проверка источника события — секрет должен полностью совпасть (constant-time).
-        var callbackSecret = options.Value.CallbackSecret;
-        if (!string.IsNullOrEmpty(callbackSecret)
-            && !FixedTimeEquals(callbackSecret, evt.Secret ?? string.Empty))
-        {
-            logger.LogWarning("VK callback: secret mismatch, event ignored.");
-            return Unauthorized();
-        }
-
-        // Подтверждение адреса callback-сервера (VK ждёт текст confirmation code).
+        // Подтверждение адреса callback-сервера. VK присылает запрос confirmation БЕЗ поля secret,
+        // поэтому этот блок обрабатывается ДО проверки секрета (иначе вернули бы 401 вместо кода).
         if (evt.Type == ConfirmationType)
         {
             if (evt.GroupId != options.Value.GroupId)
@@ -69,6 +61,15 @@ public sealed class VkBotCallbackController(
             }
 
             return Content(options.Value.ConfirmationCode, "text/plain");
+        }
+
+        // Проверка источника события — секрет должен полностью совпасть (constant-time).
+        var callbackSecret = options.Value.CallbackSecret;
+        if (!string.IsNullOrEmpty(callbackSecret)
+            && !FixedTimeEquals(callbackSecret, evt.Secret ?? string.Empty))
+        {
+            logger.LogWarning("VK callback: secret mismatch, event ignored.");
+            return Unauthorized();
         }
 
         // Группа должна совпадать для всех остальных событий.
