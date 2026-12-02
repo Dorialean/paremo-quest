@@ -54,12 +54,12 @@ def load_font(size: int):
 
 
 def build_link(app_id: int, token: str) -> str:
-    # QR ведёт на Mini App ВНУТРИ ВК: vk.com/app<ID>?qr=<token>.
+    # QR ведёт на Mini App ВНУТРИ ВК: vk.ru/app<ID>?qr=<token> (актуальный домен).
     # Иначе (голый домен) VK не добавит launch params, и вход/начисление не сработают.
     # Токен в query (?qr=), а не в hash (#qr=): если VK откроет приложение как
     # внешнюю ссылку (m.vk.ru/https://domain, напр. скан «камерой историй»),
     # query-параметры сохраняются, а hash при таком редиректе теряется.
-    return f"https://vk.com/app{app_id}?qr={token}"
+    return f"https://vk.ru/app{app_id}?qr={token}"
 
 
 def make_qr(content: str):
@@ -107,7 +107,7 @@ def render_card(activity_id: int, zone_no: int, name: str, link: str) -> Image.I
 def main() -> None:
     parser = argparse.ArgumentParser(description="Генерация печатных QR-кодов активностей PAREMO")
     parser.add_argument("--app-id", type=int, default=54935733,
-                        help="ID приложения VK (для ссылки https://vk.com/app{ID}?qr=...)")
+                        help="ID приложения VK (для ссылки https://vk.ru/app{ID}?qr=...)")
     parser.add_argument("--out", default="qrs", help="Каталог для PNG (по умолчанию ./qrs)")
     args = parser.parse_args()
 
