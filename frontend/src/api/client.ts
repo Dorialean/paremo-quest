@@ -73,7 +73,8 @@ export async function apiRequest<T>(
         headers['Content-Type'] = 'application/json';
     }
 
-    if (auth && currentToken) {
+    const tokenAttached = Boolean(auth && currentToken);
+    if (tokenAttached && currentToken) {
         headers['Authorization'] = `Bearer ${currentToken}`;
     }
 
@@ -113,8 +114,10 @@ export async function apiRequest<T>(
             throw error;
         }
 
-        if (isUnauthorized) {
+        if (isUnauthorized && tokenAttached) {
             // Токен протух — просим AuthProvider пере-выполнить регистрацию.
+            // Запрос без токена (ещё не авторизованы) не должен запускать
+            // повторный логин — иначе получаем бесконечный цикл 401.
             onUnauthorized?.();
         }
 

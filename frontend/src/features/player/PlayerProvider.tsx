@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { getMe } from '../../api/players';
 import type { ApiError, PlayerResponse } from '../../api/types';
+import { useAuth } from '../../auth';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
@@ -19,6 +20,11 @@ const PlayerContext = createContext<PlayerContextValue | null>(null);
  * и обновлялся после сканирования QR.
  */
 export function PlayerProvider({ children }: { children: ReactNode }) {
+    // Перезагружаем профиль при смене токена (например, после авто-перелогина
+    // на 401), иначе можно остаться с ошибкой под старым токеном.
+    const { session } = useAuth();
+    const accessToken = session?.accessToken ?? null;
+
     const [state, setState] = useState<LoadState>('loading');
     const [player, setPlayer] = useState<PlayerResponse | null>(null);
     const [error, setError] = useState<ApiError | null>(null);
@@ -46,9 +52,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }, []);
 
     useEffect(() => {
+        if (!accessToken) {
+            return;
+        }
         void load();
         return () => abortRef.current?.abort();
-    }, [load]);
+    }, [load, accessToken]);
 
     const reload = useCallback(() => {
         void load();

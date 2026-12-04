@@ -54,7 +54,11 @@ function Main() {
     // Сохранить qrToken из URL в sessionStorage до авторизации (один раз).
     useQrTokenPreload();
 
-    if (phase === 'initializing') {
+    // 'idle' — первый рендер до авто-восстановления сессии; 'authenticated'
+    // без session теоретически невозможен, но не пускаем дальше без токена.
+    // Без этой проверки PlayerProvider монтируется раньше, чем AuthProvider
+    // выставит токен, и GET /api/players/me уходит без Authorization (401/цикл).
+    if (phase === 'idle' || phase === 'initializing' || (phase === 'authenticated' && !session)) {
         return (
             <SplitLayout>
                 <SplitCol>
