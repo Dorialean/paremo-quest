@@ -56,7 +56,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 // Вне клиента VK Bridge может быть недоступен; продолжаем через URL.
             }
 
-            const raw = await resolveRawLaunchParams();
+            // resolveRawLaunchParams тоже ходит в Bridge
+            // (VKWebAppGetLaunchParams) и вне клиента ВК может не резолвиться
+            // никогда — ограничиваем ожидание, иначе застрянем на спиннере.
+            const raw = await Promise.race([
+                resolveRawLaunchParams().catch(() => null),
+                timeoutNull(2000),
+            ]);
             if (!raw) {
                 proceedWithoutVk();
                 return;
@@ -172,6 +178,11 @@ function delay(ms: number): Promise<void> {
     return new Promise((resolve) => {
         window.setTimeout(resolve, ms);
     });
+}
+
+/** Резолвится null через ms — для ограничения «висящих» вызовов Bridge. */
+function timeoutNull(ms: number): Promise<null> {
+    return delay(ms).then(() => null);
 }
 
 function isSessionFresh(expiresAt: string): boolean {
