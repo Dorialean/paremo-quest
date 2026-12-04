@@ -355,28 +355,116 @@ button,
 
 /* -------------------------------------------------- Экран браузерного входа ---- */
 /*
- * На мобильных input обязан быть интерактивным: гарантируем pointer-events
- * и минимум 16px (иначе iOS Safari зумит и тап «теряется»). Контейнер без
- * View/Panel — чтобы не зависеть от pointer-events анимационной обёртки VKUI.
+ * Форма входа сделана на нативных input/button (без VKUI), поэтому гарантированно
+ * интерактивна на мобильных. Контейнер — на весь экран, по центру.
  */
 .pq-login-screen {
     min-height: 100vh;
     min-height: 100dvh;
-    max-width: 640px;
-    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: calc(24px + var(--pq-safe-top)) 16px calc(24px + var(--pq-safe-bottom));
+    box-sizing: border-box;
     background: var(--vkui--color_background);
 }
 
-.pq-login-screen .vkuiFormItem,
-.pq-login-screen .vkuiInput,
-.pq-login-screen .vkuiInput__el {
-    position: relative;
-    z-index: 1;
-    pointer-events: auto !important;
+.pq-login {
+    width: 100%;
+    max-width: 420px;
 }
 
-.pq-login-screen .vkuiInput__el {
+.pq-login__brand {
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-weight: 600;
+    color: var(--pq-primary);
+    margin-bottom: 8px;
+}
+
+.pq-login__title {
+    font-size: 24px;
+    line-height: 1.2;
+    font-weight: 700;
+    color: var(--vkui--color_text_primary);
+    margin: 0 0 8px;
+}
+
+.pq-login__subtitle {
+    font-size: 14px;
+    color: var(--vkui--color_text_secondary);
+    margin: 0 0 20px;
+}
+
+.pq-login__form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.pq-login__label {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--vkui--color_text_primary);
+}
+
+/* font-size: 16px — иначе iOS Safari зумит страницу при фокусе. */
+.pq-login__input {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 48px;
+    padding: 12px 14px;
     font-size: 16px;
+    color: var(--vkui--color_text_primary);
+    background: var(--vkui--color_field_background);
+    border: 1px solid var(--vkui--color_separator_primary);
+    border-radius: var(--pq-radius-button);
+    outline: none;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.pq-login__input::placeholder {
+    color: var(--vkui--color_text_secondary);
+}
+
+.pq-login__input:focus {
+    border-color: var(--pq-primary);
+    box-shadow: 0 0 0 2px rgba(126, 53, 150, 0.25);
+}
+
+.pq-login__input:disabled {
+    opacity: 0.6;
+}
+
+.pq-login__error {
+    font-size: 13px;
+    color: #d64545;
+}
+
+.pq-login__submit {
+    width: 100%;
+    min-height: 48px;
+    margin-top: 4px;
+    border: none;
+    border-radius: var(--pq-radius-button);
+    background: linear-gradient(135deg, var(--pq-primary), var(--pq-primary-dark));
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.pq-login__submit:active {
+    opacity: 0.9;
+}
+
+.pq-login__submit:disabled {
+    opacity: 0.6;
+    cursor: default;
 }
 
 /* Убираем лишние разделители групп внутри карточек. */
