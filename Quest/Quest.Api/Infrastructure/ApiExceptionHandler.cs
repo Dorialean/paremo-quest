@@ -68,6 +68,11 @@ public static class ApiExceptionHandler
                     return (HttpStatusCode.Unauthorized, domain.Message, "invalid_vk_signature");
                 }
 
+                if (domain.Code == "invalid_profile")
+                {
+                    return (HttpStatusCode.BadRequest, domain.Message, "invalid_profile");
+                }
+
                 if (ConflictCodes.Contains(domain.Code))
                 {
                     return (HttpStatusCode.Conflict, domain.Message, domain.Code);

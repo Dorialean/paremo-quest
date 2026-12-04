@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { register } from '../api/auth';
+import { register, registerGuest } from '../api/auth';
 import { setAccessToken, setUnauthorizedHandler } from '../api/client';
 import type { ApiError } from '../api/types';
 import { initVkBridge } from '../vk/bridge';
 import { resolveRawLaunchParams } from './launchParams';
+import {
+    clearPersistedSession,
+    loadPersistedSession,
+    savePersistedSession,
+} from './browserSession';
 import { AuthContext, type AuthContextValue, type AuthPhase, type Session } from './AuthContext';
 
-const SESSION_STORAGE_KEY = 'pq.session';
-
 /**
- * Держит JWT в памяти; на диск (sessionStorage) сохраняем лишь для удобства
- * перезагрузки. ВАЖНО: vkUserId НЕ используется как доказательство
- * аутентификации — бэкенд проверяет подпись launch params.
+ * Держит JWT в памяти; сессию сохраняем в localStorage (с try/catch — iOS Safari
+ * в приватном режиме может запрещать доступ). Подпись launch params проверяет
+ * бэкенд; vkUserId нигде не используется как доказательство аутентификации.
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
     const [phase, setPhase] = useState<AuthPhase>('idle');
@@ -19,18 +22,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const [error, setError] = useState<ApiError | null>(null);
     const loginAttemptRef = useRef<Promise<void> | null>(null);
 
-    // Восстанавливаем сессию из sessionStorage (удобство, токен всё равно
-    // продлевается при 401 через register).
     const applySession = useCallback((next: Session) => {
         setSession(next);
         setAccessToken(next.accessToken);
-        try {
-            window.sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(next));
-        } catch {
-            // sessionStorage может быть недоступен (частный режим) — это не критично.
-        }
+        savePersistedSession(next);
+        window.__PAREVO_AUTHED__ = true;
         setPhase('authenticated');
         setError(null);
+    }, []);
+
+    const proceedWithoutVk = useCallback(() => {
+        // Нет валидных параметров запуска и сохранённой сессии — показываем
+        // экран браузерного входа (обычный Safari/Chrome, ссылка https://paremo.ru).
+        setAccessToken(null);
+        setPhase('unauthenticated');
     }, []);
 
     const login = useCallback(async (): Promise<void> => {
@@ -44,25 +49,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setError(null);
 
             try {
-                await initVkBridge();
+                // Ограничиваем ожидание: вне клиента ВК bridge.send может не
+                // разрешиться никогда, и браузерный игрок застрянет на спиннере.
+                await Promise.race([initVkBridge(), delay(1500)]);
             } catch {
                 // Вне клиента VK Bridge может быть недоступен; продолжаем через URL.
             }
 
             const raw = await resolveRawLaunchParams();
             if (!raw) {
-                const noParams: ApiError = {
-                    status: null,
-                    message: 'Не удалось получить параметры запуска ВКонтакте.',
-                };
-                setError(noParams);
-                setPhase('error');
+                proceedWithoutVk();
                 return;
             }
 
             try {
                 const response = await register(raw);
-                const next: Session = {
+                applySession({
                     accessToken: response.accessToken,
                     expiresAt: response.expiresAt,
                     userId: response.userId,
@@ -70,17 +72,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                     balance: response.balance,
                     isNewUser: response.isNewUser,
                     registeredAt: response.registeredAt,
-                };
-                applySession(next);
-                window.__PAREVO_AUTHED__ = true;
+                    kind: 'vk',
+                });
             } catch (err) {
                 if (isAbortLike(err)) {
                     return;
                 }
-                const apiError = err as ApiError;
-                setError(apiError);
-                setAccessToken(null);
-                setPhase('error');
+                // Подпись/параметры не прошли — не блокируем браузерный вход.
+                proceedWithoutVk();
             }
         })();
 
@@ -90,36 +89,76 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } finally {
             loginAttemptRef.current = null;
         }
-    }, [applySession]);
+    }, [applySession, proceedWithoutVk]);
+
+    const loginGuest = useCallback(
+        async (profile: string): Promise<void> => {
+            setPhase('initializing');
+            setError(null);
+            try {
+                const response = await registerGuest(profile);
+                applySession({
+                    accessToken: response.accessToken,
+                    expiresAt: response.expiresAt,
+                    userId: response.userId,
+                    vkUserId: response.vkUserId,
+                    balance: response.balance,
+                    isNewUser: response.isNewUser,
+                    registeredAt: response.registeredAt,
+                    kind: 'guest',
+                    profileSlug: profile,
+                });
+            } catch (err) {
+                const apiError = err as ApiError;
+                setError(apiError);
+                setAccessToken(null);
+                setPhase('unauthenticated');
+                throw err;
+            }
+        },
+        [applySession],
+    );
 
     const reset = useCallback(() => {
         setSession(null);
         setAccessToken(null);
         setError(null);
         setPhase('unauthenticated');
-        try {
-            window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
-        } catch {
-            // игнорируем
-        }
+        window.__PAREVO_AUTHED__ = false;
+        clearPersistedSession();
     }, []);
 
-    // При 401 пере-выполняем регистрацию (бэкенд выдаёт свежий JWT на валидные LP).
+    // При 401 — повторная регистрация. Гостю по профилю, ВК-игроку по launch params.
     useEffect(() => {
         setUnauthorizedHandler(() => {
-            void login();
+            const persisted = loadPersistedSession();
+            if (persisted?.kind === 'guest' && persisted.profileSlug) {
+                void loginGuest(persisted.profileSlug);
+            } else {
+                void login();
+            }
         });
         return () => setUnauthorizedHandler(null);
-    }, [login]);
+    }, [login, loginGuest]);
 
-    // Автологин при монтировании.
+    // Автологин при монтировании: сначала сохранённая сессия, затем VK.
     useEffect(() => {
+        const persisted = loadPersistedSession();
+        if (persisted && isSessionFresh(persisted.expiresAt)) {
+            applySession(persisted);
+            return;
+        }
+
+        // Просроченную сессию стираем и пробуем обычный (VK) вход.
+        if (persisted) {
+            clearPersistedSession();
+        }
         void login();
-    }, [login]);
+    }, [applySession, login]);
 
     const value = useMemo<AuthContextValue>(
-        () => ({ phase, session, error, login, reset }),
-        [phase, session, error, login, reset],
+        () => ({ phase, session, error, login, loginGuest, reset }),
+        [phase, session, error, login, loginGuest, reset],
     );
 
     return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
@@ -127,4 +166,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 function isAbortLike(err: unknown): boolean {
     return err instanceof DOMException && err.name === 'AbortError';
+}
+
+function delay(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+        window.setTimeout(resolve, ms);
+    });
+}
+
+function isSessionFresh(expiresAt: string): boolean {
+    if (!expiresAt) {
+        return false;
+    }
+    const timestamp = Date.parse(expiresAt);
+    if (Number.isNaN(timestamp)) {
+        return false;
+    }
+    // Небольшой запас, чтобы не работать «на последней секунде».
+    return timestamp - Date.now() > 60_000;
 }

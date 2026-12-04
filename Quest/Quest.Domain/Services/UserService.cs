@@ -8,6 +8,12 @@ namespace Quest.Domain.Services;
 
 public sealed class UserService(QuestContext context) : IUserService
 {
+    public Task<(User User, bool IsNew)> GetOrCreateGuestAsync(string profileSlug, CancellationToken cancellationToken = default)
+    {
+        var guestVkId = VkProfileNormalizer.ResolveGuestVkId(profileSlug);
+        return GetOrCreateAsync(guestVkId, cancellationToken);
+    }
+
     public async Task<(User User, bool IsNew)> GetOrCreateAsync(long vkUserId, CancellationToken cancellationToken = default)
     {
         var user = await LoadAsync(vkUserId, cancellationToken);

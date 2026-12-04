@@ -7,6 +7,7 @@ public static class ApiEndpoints
     public static class Auth
     {
         public const string Register = $"{ApiBase}/auth/register";
+        public const string Guest = $"{ApiBase}/auth/guest";
     }
 
     public static class Players

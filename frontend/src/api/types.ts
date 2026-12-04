@@ -29,6 +29,11 @@ export interface RegisterRequest {
     launchParams: string;
 }
 
+/** Тело `POST /api/auth/guest` — вход браузерного игрока по профилю ВК. */
+export interface GuestRegisterRequest {
+    profile: string;
+}
+
 /** Ответ `POST /api/auth/register`. */
 export interface RegisterResponse {
     accessToken: string;

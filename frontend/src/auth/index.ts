@@ -1,3 +1,3 @@
 export { AuthProvider } from './AuthProvider';
 export { useAuth } from './useAuth';
-export type { AuthContextValue, AuthPhase, Session } from './AuthContext';
+export type { AuthContextValue, AuthPhase, Session, SessionKind } from './AuthContext';

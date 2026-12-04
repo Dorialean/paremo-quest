@@ -10,5 +10,10 @@ public interface IUserService
     /// Returns: (пользователь, был ли создан впервые).</summary>
     Task<(User User, bool IsNew)> GetOrCreateAsync(long vkUserId, CancellationToken cancellationToken = default);
 
+    /// <summary>Получить-или-создать браузерного (гостевого) игрока по нормализованному
+    /// идентификатору профиля ВК. VkId вычисляется детерминированно (см. VkAuthService),
+    /// поэтому повторный вход возвращает ту же запись.</summary>
+    Task<(User User, bool IsNew)> GetOrCreateGuestAsync(string profileSlug, CancellationToken cancellationToken = default);
+
     Task<UserDto?> GetByIdAsync(int userId, CancellationToken cancellationToken = default);
 }

@@ -37,8 +37,13 @@ export function extractQrTokenFromUrl(): string | null {
     return null;
 }
 
-/** Токен задания — 32 hex-символа (как в seed-миграции QrCodes.Token). */
-const TOKEN_PATTERN = /^[0-9a-fA-F]{32}$/;
+/**
+ * Токен задания. Поддерживаем два формата:
+ * - 32 hex — детерминированные токены из seed-миграции;
+ * - 43-символьный Base64URL — токены, выдаваемые ботом/админом
+ *   (QrService/ActivityAdministrationService.GenerateOpaqueToken).
+ */
+const TOKEN_PATTERN = /^(?:[0-9a-fA-F]{32}|[A-Za-z0-9_-]{43})$/;
 
 /**
  * Извлекает qrToken из произвольной строки, считанной сканером VK
@@ -88,7 +93,7 @@ export function tokenFromScannedText(rawText: string): string | null {
     }
 
     // 4) Строка без схемы, но с параметрами: "vk.ru/app1?qr=<token>" / "#qr=<token>".
-    const match = /[?&#]qr(?:Token)?=([0-9a-fA-F]{32})/.exec(text);
+    const match = /[?&#]qr(?:Token)?=([A-Za-z0-9_-]{43}|[0-9a-fA-F]{32})/.exec(text);
     if (match?.[1]) {
         return match[1];
     }

@@ -1,7 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { scanActivity } from '../../api/activities';
 import type { ApiError, ScanQrResponse } from '../../api/types';
+import { useAuth } from '../../auth';
 import { openCodeReaderDetailed } from '../../vk/bridge';
+import { scanQrInBrowser } from './browserQrScanner';
 import { clearQrToken, readQrToken, storeQrToken, tokenFromScannedText } from './qrToken';
 
 export type ScanPhase = 'idle' | 'reading' | 'scanning' | 'done' | 'network-error';
@@ -27,6 +29,9 @@ const ScanContext = createContext<ScanContextValue | null>(null);
  * и Hero-кнопка «Сканировать QR-код», и панель результата.
  */
 export function ScanProvider({ children }: { children: ReactNode }) {
+    const { session } = useAuth();
+    // Браузерный (гостевой) игрок — нативного сканера VK нет.
+    const isBrowserGuest = session?.kind === 'guest';
     const [phase, setPhase] = useState<ScanPhase>('idle');
     const [result, setResult] = useState<ScanQrResponse | null>(null);
     const [error, setError] = useState<ApiError | null>(null);
@@ -79,47 +84,67 @@ export function ScanProvider({ children }: { children: ReactNode }) {
         return () => abortRef.current?.abort();
     }, [runScan]);
 
+    const handleScannedText = useCallback(
+        async (rawText: string) => {
+            const token = tokenFromScannedText(rawText);
+            if (!token) {
+                setNotice('В этом QR-коде нет кода задания.');
+                setPhase('idle');
+                return;
+            }
+            pendingTokenRef.current = token;
+            storeQrToken(token);
+            await runScan(token);
+        },
+        [runScan],
+    );
+
+    const handleBrowserScan = useCallback(async () => {
+        const scanned = await scanQrInBrowser();
+        if (scanned === null) {
+            // Пользователь отменил сканирование.
+            setPhase('idle');
+            return;
+        }
+        await handleScannedText(scanned);
+    }, [handleScannedText]);
+
     const scan = useCallback(async () => {
         setNotice(null);
         setPhase('reading');
         try {
+            // В обычном мобильном браузере нативный сканер VK недоступен —
+            // сразу открываем браузерный, не дожидаясь отказа Bridge.
+            if (isBrowserGuest) {
+                await handleBrowserScan();
+                return;
+            }
+
             const result = await openCodeReaderDetailed();
 
             switch (result.status) {
-                case 'ok': {
-                    const token = tokenFromScannedText(result.code);
-                    if (!token) {
-                        setNotice('В этом QR-коде нет кода задания.');
-                        setPhase('idle');
-                        return;
-                    }
-                    pendingTokenRef.current = token;
-                    storeQrToken(token);
-                    await runScan(token);
+                case 'ok':
+                    await handleScannedText(result.code);
                     return;
-                }
                 case 'cancelled':
                     // Пользователь сам закрыл камеру — молчим.
                     setPhase('idle');
                     return;
                 case 'unsupported':
-                    setNotice(
-                        'Сканер не поддерживается этой версией ВКонтакте. Обновите приложение или откройте код через кнопку в боте.',
-                    );
-                    setPhase('idle');
+                    // VK Bridge нет (Safari/Chrome) — запускаем браузерный сканер QR.
+                    await handleBrowserScan();
                     return;
                 case 'error':
-                    // iOS: чаще всего нет доступа к камере в настройках iPhone
-                    // либо VK вернул ошибку сканера. Показываем детали.
-                    setNotice(`Не удалось открыть сканер: ${result.details}`);
-                    setPhase('idle');
+                    // Нативный сканер не открылся (например, нет доступа к камере
+                    // в настройках iPhone) — пробуем браузерный сканер.
+                    await handleBrowserScan();
                     return;
             }
         } catch (err) {
             setNotice(`Не удалось открыть сканер: ${describeUnknown(err)}`);
             setPhase('idle');
         }
-    }, [runScan]);
+    }, [isBrowserGuest, handleScannedText, handleBrowserScan]);
 
     function describeUnknown(err: unknown): string {
         if (err instanceof Error) {

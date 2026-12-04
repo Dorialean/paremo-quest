@@ -11,6 +11,7 @@ export function buildUrl(path: string): string {
 export const endpoints = {
     auth: {
         register: buildUrl('/api/auth/register'),
+        guest: buildUrl('/api/auth/guest'),
     },
     players: {
         me: buildUrl('/api/players/me'),

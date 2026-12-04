@@ -20,6 +20,7 @@ import '@vkontakte/vkui/dist/vkui.css';
 import './theme/theme.css';
 
 import { AuthProvider, useAuth } from './auth';
+import { BrowserLogin } from './features/auth/BrowserLogin';
 import { useOnboarding } from './features/onboarding/useOnboarding';
 import { Onboarding } from './features/onboarding/Onboarding';
 import { PlayerProvider } from './features/player/PlayerProvider';
@@ -46,7 +47,7 @@ type Tab = 'tasks' | 'shop' | 'rules';
 const NO_ANIMATED_VIEW_PROPS = { animated: false } as const;
 
 function Main() {
-    const { phase, error, login } = useAuth();
+    const { phase, error, session, login, reset } = useAuth();
     const { isFirstLaunch, completeOnboarding } = useOnboarding();
     const [activeTab, setActiveTab] = useState<Tab>('tasks');
 
@@ -62,6 +63,22 @@ function Main() {
                             <Placeholder>
                                 <Spinner size="large" aria-label="Входим в приложение…" />
                             </Placeholder>
+                        </Panel>
+                    </View>
+                </SplitCol>
+            </SplitLayout>
+        );
+    }
+
+    // Вне клиента ВК и без сохранённой сессии — вход по ссылке/нику профиля.
+    if (phase === 'unauthenticated') {
+        return (
+            <SplitLayout style={{ maxWidth: 640, margin: '0 auto' }}>
+                <SplitCol>
+                    <View activePanel="login" {...NO_ANIMATED_VIEW_PROPS}>
+                        <Panel id="login">
+                            <PanelHeader>ParemoQuest</PanelHeader>
+                            <BrowserLogin />
                         </Panel>
                     </View>
                 </SplitCol>
@@ -139,7 +156,26 @@ function Main() {
                         >
                             <View id="tasks" activePanel="tasks" {...NO_ANIMATED_VIEW_PROPS}>
                                 <Panel id="tasks">
-                                    <PanelHeader>ParemoQuest</PanelHeader>
+                                    <PanelHeader
+                                        after={
+                                            session?.kind === 'guest' ? (
+                                                <span className="pq-session">
+                                                    <span className="pq-session__login">
+                                                        {session.profileSlug ?? 'вход'}
+                                                    </span>
+                                                    <Button
+                                                        mode="tertiary"
+                                                        size="s"
+                                                        onClick={reset}
+                                                    >
+                                                        Выйти
+                                                    </Button>
+                                                </span>
+                                            ) : undefined
+                                        }
+                                    >
+                                        ParemoQuest
+                                    </PanelHeader>
                                     {/* Пока онбординг не пройден — показываем ТОЛЬКО его,
                                         без Hero-блока с балансом, чтобы не было двух экранов сразу. */}
                                     {isFirstLaunch ? (
