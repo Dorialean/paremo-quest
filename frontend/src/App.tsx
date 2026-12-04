@@ -75,18 +75,16 @@ function Main() {
     }
 
     // Вне клиента ВК и без сохранённой сессии — вход по ссылке/нику профиля.
+    //
+    // ВАЖНО: экран входа рендерим БЕЗ View/Panel. На мобильных VKUI иногда
+    // оставляет у .vkuiView__panel pointer-events: none (не приходит
+    // animationend), из-за чего поле ввода видно, но не принимает тап/вставку.
+    // Простой контейнер исключает этот класс проблем.
     if (phase === 'unauthenticated') {
         return (
-            <SplitLayout style={{ maxWidth: 640, margin: '0 auto' }}>
-                <SplitCol>
-                    <View activePanel="login" {...NO_ANIMATED_VIEW_PROPS}>
-                        <Panel id="login">
-                            <PanelHeader>ParemoQuest</PanelHeader>
-                            <BrowserLogin />
-                        </Panel>
-                    </View>
-                </SplitCol>
-            </SplitLayout>
+            <div className="pq-login-screen">
+                <BrowserLogin />
+            </div>
         );
     }
 

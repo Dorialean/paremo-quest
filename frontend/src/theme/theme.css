@@ -353,6 +353,32 @@ button,
     padding-bottom: 24px;
 }
 
+/* -------------------------------------------------- Экран браузерного входа ---- */
+/*
+ * На мобильных input обязан быть интерактивным: гарантируем pointer-events
+ * и минимум 16px (иначе iOS Safari зумит и тап «теряется»). Контейнер без
+ * View/Panel — чтобы не зависеть от pointer-events анимационной обёртки VKUI.
+ */
+.pq-login-screen {
+    min-height: 100vh;
+    min-height: 100dvh;
+    max-width: 640px;
+    margin: 0 auto;
+    background: var(--vkui--color_background);
+}
+
+.pq-login-screen .vkuiFormItem,
+.pq-login-screen .vkuiInput,
+.pq-login-screen .vkuiInput__el {
+    position: relative;
+    z-index: 1;
+    pointer-events: auto !important;
+}
+
+.pq-login-screen .vkuiInput__el {
+    font-size: 16px;
+}
+
 /* Убираем лишние разделители групп внутри карточек. */
 .pq-clean .vkuiGroup__inner,
 .pq-clean .vkuiSeparator {
